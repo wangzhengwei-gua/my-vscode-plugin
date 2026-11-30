@@ -63,6 +63,13 @@
         "onCommand:myPlugin.kl8TempClass",
         "onCommand:myPlugin.sumQuery",
         "onCommand:myPlugin.posFollow",
+        "onCommand:myPlugin.kl8PoolFilter",
+        "onCommand:myPlugin.kl8NumberAtlas",
+        "onCommand:myPlugin.kl8AtlasPick",
+        "onCommand:myPlugin.pl35Prime",
+        "onCommand:myPlugin.dltPrime",
+        "onCommand:myPlugin.ssqPrime",
+        "onCommand:myPlugin.eulerDerivation",
         "onView:lotteryMenu"
     ],
     "contributes": {
@@ -246,6 +253,34 @@
             {
                 "command": "myPlugin.posFollow",
                 "title": "每位跟随下一期"
+            },
+            {
+                "command": "myPlugin.kl8PoolFilter",
+                "title": "快8候选池智能筛选"
+            },
+            {
+                "command": "myPlugin.kl8NumberAtlas",
+                "title": "快8号码数论图谱"
+            },
+            {
+                "command": "myPlugin.kl8AtlasPick",
+                "title": "快8数论冷热融合推荐"
+            },
+            {
+                "command": "myPlugin.pl35Prime",
+                "title": "排三/3D/排五 素数分析"
+            },
+            {
+                "command": "myPlugin.dltPrime",
+                "title": "大乐透素数分析"
+            },
+            {
+                "command": "myPlugin.ssqPrime",
+                "title": "双色球素数分析"
+            },
+            {
+                "command": "myPlugin.eulerDerivation",
+                "title": "欧拉算法推导"
             }
         ],
         "viewsContainers": {

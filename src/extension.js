@@ -1565,6 +1565,140 @@ function activate(context) {
     });
     context.subscriptions.push(posFollowDisposable);
 
+    // 快8 候选池智能筛选（输入 20-30 个号，多维评分辅助筛出 6+ 个最可能命中号）
+    let kl8PoolFilterDisposable = vscode.commands.registerCommand('myPlugin.kl8PoolFilter', async () => {
+        let history = [];
+        try {
+            const cfg = LOTTERY_TYPES.find(c => c.key === 'kl8');
+            if (cfg) history = loadLotteryData(cfg);
+        } catch (e) { history = []; }
+        if (!history.length) {
+            const go = await vscode.window.showInformationMessage(
+                '🎱 还没有快乐8数据，需要先爬取数据。是否立即爬取？',
+                { modal: false }, '立即爬取', '取消'
+            );
+            if (go === '立即爬取') { vscode.commands.executeCommand('myPlugin.refreshData'); }
+            return;
+        }
+        const panel = vscode.window.createWebviewPanel(
+            'kl8PoolFilter', '快8 候选池智能筛选 · 多维评分选号', vscode.ViewColumn.One,
+            { enableScripts: true, retainContextWhenHidden: true }
+        );
+        panel.webview.html = getKl8PoolFilterHtml(history);
+    });
+    context.subscriptions.push(kl8PoolFilterDisposable);
+
+    // 快8 号码数论图谱（1-80 网格，标注 30 类特殊数：回文/丑数/哈沙德/完全幂/…）
+    let kl8NumberAtlasDisposable = vscode.commands.registerCommand('myPlugin.kl8NumberAtlas', () => {
+        const panel = vscode.window.createWebviewPanel(
+            'kl8NumberAtlas', '快8 号码数论图谱 · 1-80 特殊数标注', vscode.ViewColumn.One,
+            { enableScripts: true, retainContextWhenHidden: true }
+        );
+        panel.webview.html = getKl8NumberAtlasHtml();
+    });
+    context.subscriptions.push(kl8NumberAtlasDisposable);
+
+    // 快8 数论×冷热 融合推荐（号码图谱属性密度 + 全量冷热统计 → 综合评分选号）
+    let kl8AtlasPickDisposable = vscode.commands.registerCommand('myPlugin.kl8AtlasPick', async () => {
+        let history = [];
+        try {
+            const cfg = LOTTERY_TYPES.find(c => c.key === 'kl8');
+            if (cfg) history = loadLotteryData(cfg);
+        } catch (e) { history = []; }
+        if (!history.length) {
+            const go = await vscode.window.showInformationMessage(
+                '🎱 还没有快乐8数据，需要先爬取数据。是否立即爬取？',
+                { modal: false }, '立即爬取', '取消'
+            );
+            if (go === '立即爬取') { vscode.commands.executeCommand('myPlugin.refreshData'); }
+            return;
+        }
+        const panel = vscode.window.createWebviewPanel(
+            'kl8AtlasPick', '快8 数论×冷热 融合推荐', vscode.ViewColumn.One,
+            { enableScripts: true, retainContextWhenHidden: true }
+        );
+        panel.webview.html = getKl8AtlasPickHtml(history);
+    });
+    context.subscriptions.push(kl8AtlasPickDisposable);
+
+    // 排三/3D/排五 素数分析（0-9 中素数 2,3,5,7；统计每期素数个数分布/理论对比/转移/走势）
+    let pl35PrimeDisposable = vscode.commands.registerCommand('myPlugin.pl35Prime', async () => {
+        let pl3 = [], fc3d = [], pl5 = [];
+        try {
+            const c1 = LOTTERY_TYPES.find(c => c.key === 'pl3'); if (c1) pl3 = loadLotteryData(c1);
+            const c2 = LOTTERY_TYPES.find(c => c.key === 'fc3d'); if (c2) fc3d = loadLotteryData(c2);
+            const c3 = LOTTERY_TYPES.find(c => c.key === 'pl5'); if (c3) pl5 = loadLotteryData(c3);
+        } catch (e) { /* ignore */ }
+        if (!pl3.length && !fc3d.length && !pl5.length) {
+            vscode.window.showWarningMessage('排列三/福彩3D/排列五数据为空，请先刷新数据');
+            return;
+        }
+        const panel = vscode.window.createWebviewPanel(
+            'pl35Prime', '排三/3D/排五 素数分析', vscode.ViewColumn.One,
+            { enableScripts: true, retainContextWhenHidden: true }
+        );
+        panel.webview.html = getPrimeAnalysisHtml(pl3, fc3d, pl5);
+    });
+    context.subscriptions.push(pl35PrimeDisposable);
+
+    // 大乐透素数分析（前区/后区：素数个数分布 + 超几何理论对比 + 转移矩阵 + 走势 + 素数热度）
+    let dltPrimeDisposable = vscode.commands.registerCommand('myPlugin.dltPrime', async () => {
+        let history = [];
+        try {
+            const cfg = LOTTERY_TYPES.find(c => c.key === 'dlt');
+            if (cfg) history = loadLotteryData(cfg);
+        } catch (e) { history = []; }
+        if (!history.length) {
+            vscode.window.showWarningMessage('大乐透数据为空，请先刷新数据');
+            return;
+        }
+        const panel = vscode.window.createWebviewPanel(
+            'dltPrime', '大乐透素数分析', vscode.ViewColumn.One,
+            { enableScripts: true, retainContextWhenHidden: true }
+        );
+        panel.webview.html = getBigPrimeAnalysisHtml('dlt', history);
+    });
+    context.subscriptions.push(dltPrimeDisposable);
+
+    // 双色球素数分析（红区/蓝区：素数个数分布 + 超几何理论对比 + 转移矩阵 + 走势 + 素数热度）
+    let ssqPrimeDisposable = vscode.commands.registerCommand('myPlugin.ssqPrime', async () => {
+        let history = [];
+        try {
+            const cfg = LOTTERY_TYPES.find(c => c.key === 'ssq');
+            if (cfg) history = loadLotteryData(cfg);
+        } catch (e) { history = []; }
+        if (!history.length) {
+            vscode.window.showWarningMessage('双色球数据为空，请先刷新数据');
+            return;
+        }
+        const panel = vscode.window.createWebviewPanel(
+            'ssqPrime', '双色球素数分析', vscode.ViewColumn.One,
+            { enableScripts: true, retainContextWhenHidden: true }
+        );
+        panel.webview.html = getBigPrimeAnalysisHtml('ssq', history);
+    });
+    context.subscriptions.push(ssqPrimeDisposable);
+
+    // 欧拉算法推导（生成函数/欧拉-麦克劳林/斯特林/泊松/五边形数/欧拉函数 数论分析与逼近）
+    let eulerDerivationDisposable = vscode.commands.registerCommand('myPlugin.eulerDerivation', async () => {
+        let pl3 = [], fc3d = [], pl5 = [], ssq = [], dlt = [], kl8 = [];
+        try {
+            const g = (k) => { const c = LOTTERY_TYPES.find(c => c.key === k); return c ? loadLotteryData(c) : []; };
+            pl3 = g('pl3'); fc3d = g('fc3d'); pl5 = g('pl5');
+            ssq = g('ssq'); dlt = g('dlt'); kl8 = g('kl8');
+        } catch (e) { /* ignore */ }
+        if (!pl3.length && !fc3d.length && !pl5.length && !ssq.length && !dlt.length && !kl8.length) {
+            vscode.window.showWarningMessage('彩票数据为空，请先刷新数据');
+            return;
+        }
+        const panel = vscode.window.createWebviewPanel(
+            'eulerDerivation', '欧拉算法推导', vscode.ViewColumn.One,
+            { enableScripts: true, retainContextWhenHidden: true }
+        );
+        panel.webview.html = getEulerDerivationHtml(pl3, fc3d, pl5, ssq, dlt, kl8);
+    });
+    context.subscriptions.push(eulerDerivationDisposable);
+
     // 快乐8 热温冷分析 + 智能选号（热度Z分数 + 重号延续 + 8区均衡 + 形态约束）
     let kl8HotColdDisposable = vscode.commands.registerCommand('myPlugin.kl8HotCold', async () => {
         let history = [];
@@ -2875,10 +3009,17 @@ class LotteryTreeDataProvider {
                 this.createItem('🎯 快8罕见形态选号', 'myPlugin.kl8RarePick', '🎯'),
                 this.createItem('💥 快8爆区分析', 'myPlugin.kl8Burst', '💥'),
                 this.createItem('🎯 排3/排5/3D奇偶大小预测', 'myPlugin.pl35OeBs', '🎯'),
+                this.createItem('🔢 排三/3D/排五 素数分析', 'myPlugin.pl35Prime', '🔢'),
+                this.createItem('🎯 大乐透素数分析', 'myPlugin.dltPrime', '🎯'),
+                this.createItem('🔴 双色球素数分析', 'myPlugin.ssqPrime', '🔴'),
+                this.createItem('🧮 欧拉算法推导', 'myPlugin.eulerDerivation', '🧮'),
                 this.createItem('🔮 八字起卦推号', 'myPlugin.bzDigits', '🔮'),
                 this.createItem('🔁 历史跟随下一期', 'myPlugin.histFollow', '🔁'),
                 this.createItem('🎱 快8历史跟随', 'myPlugin.kl8Follow', '🎱'),
                 this.createItem('🔥 快8热温冷选号', 'myPlugin.kl8HotCold', '🔥'),
+                this.createItem('🎯 快8候选池智能筛选', 'myPlugin.kl8PoolFilter', '🎯'),
+                this.createItem('🔢 快8号码数论图谱', 'myPlugin.kl8NumberAtlas', '🔢'),
+                this.createItem('🌟 快8数论冷热融合推荐', 'myPlugin.kl8AtlasPick', '🌟'),
                 this.createItem('📊 快8冷热总榜', 'myPlugin.kl8AllHotCold', '📊'),
                 this.createItem('🌡️ 快8温度分类', 'myPlugin.kl8TempClass', '🌡️'),
                 this.createItem('🔢 和值组合查询', 'myPlugin.sumQuery', '🔢'),
@@ -21261,6 +21402,2415 @@ table.trend td.predict-cell-inner { padding: 1px; }
 <script>const ALL_DATA = ${dataJson};</script>
 <!-- 真正的逻辑用外部 JS 文件，避免 inline script 被拦截 -->
 <script src="${scriptUri}"></script>
+</body>
+</html>`;
+}
+
+/**
+ * 快8 候选池智能筛选（多维评分辅助选号）
+ * 输入 20-30 个候选号 → 从历史/概率/统计多维度评分，辅助筛出最可能命中的 6+ 个号码。
+ * 评分维度：① 近期热度Z值 ② 遗漏回补 ③ 趋势动量 ④ 重号延续 ⑤ 候选池互证
+ * 附加：推荐胆码 Top6/8/10 + 形态校验 + 历史回测（模拟候选池含 K 正确号场景）
+ * @param {Array<Object>} history - 快乐8历史（旧→新）
+ */
+function getKl8PoolFilterHtml(history) {
+    const dataJson = JSON.stringify(history.map(h => ({ period: h.period, num: h.num || [] })));
+    return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>快8 候选池智能筛选 · 多维评分选号</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #1e1e1e; color: #ddd; font-family: "Segoe UI","Microsoft YaHei",sans-serif; font-size: 13px; padding: 16px; }
+h2 { color: #e8a87c; margin-bottom: 6px; font-size: 20px; }
+h3 { color: #8ec5ff; margin: 14px 0 8px; font-size: 15px; }
+.sub { color: #aaa; font-size: 12px; line-height: 1.7; margin-bottom: 10px; }
+.ctrl { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.ctrl label { color: #8ec5ff; font-size: 12px; }
+.ctrl input[type=number] { width: 64px; background: #2d2d30; color: #ddd; border: 1px solid #555; border-radius: 5px; padding: 4px 6px; font-size: 13px; }
+select { background: #2d2d30; color: #ddd; border: 1px solid #555; border-radius: 5px; padding: 4px 8px; font-size: 13px; }
+textarea { width: 100%; min-height: 64px; background: #252526; color: #ddd; border: 1px solid #555; border-radius: 6px; padding: 8px; font-size: 13px; font-family: Consolas, monospace; resize: vertical; }
+textarea:focus { outline: none; border-color: #8ec5ff; }
+button { background: #0e639c; color: #fff; border: none; border-radius: 5px; padding: 7px 18px; font-size: 13px; cursor: pointer; }
+button:hover { background: #1177bb; }
+button.gray { background: #3a3d41; }
+button.gray:hover { background: #4a4d51; }
+.calc-time { color: #feca57; font-size: 12px; margin: 6px 0 10px; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+th, td { border: 1px solid #444; padding: 5px 7px; text-align: center; font-size: 12px; }
+th { background: #2d2d30; color: #8ec5ff; }
+td.l { text-align: left; }
+.ball { display: inline-block; min-width: 26px; height: 26px; line-height: 26px; border-radius: 50%; text-align: center; font-size: 11px; font-weight: 700; color: #fff; margin: 1px 2px; padding: 0 3px; background: linear-gradient(135deg,#3498db,#2980b9); }
+.ball.lg { min-width: 30px; height: 30px; line-height: 30px; font-size: 13px; }
+.zc0 { background: linear-gradient(135deg,#e67e22,#f39c12); }
+.zc1 { background: linear-gradient(135deg,#2ecc71,#27ae60); }
+.zc2 { background: linear-gradient(135deg,#3498db,#2980b9); }
+.zc3 { background: linear-gradient(135deg,#9b59b6,#8e44ad); }
+.zc4 { background: linear-gradient(135deg,#e74c3c,#c0392b); }
+.zc5 { background: linear-gradient(135deg,#16a085,#1abc9c); }
+.zc6 { background: linear-gradient(135deg,#d35400,#e67e22); }
+.zc7 { background: linear-gradient(135deg,#7f8c8d,#95a5a6); }
+.ball.top { background: linear-gradient(135deg,#f39c12,#e67e22); box-shadow: 0 0 6px rgba(243,156,18,.7); }
+.ball.keeper { background: linear-gradient(135deg,#e74c3c,#c0392b); box-shadow: 0 0 8px rgba(231,76,60,.8); }
+.bar { display: inline-block; height: 12px; border-radius: 3px; vertical-align: middle; background: linear-gradient(90deg,#2ecc71,#f1c40f,#e74c3c); }
+.stat { color: #feca57; font-size: 13px; margin: 8px 0; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; margin-right: 4px; }
+.tag.hot { background: rgba(231,76,60,.2); color: #e74c3c; border: 1px solid rgba(231,76,60,.4); }
+.tag.warm { background: rgba(241,196,15,.18); color: #f1c40f; border: 1px solid rgba(241,196,15,.4); }
+.tag.cold { background: rgba(52,152,219,.18); color: #3498db; border: 1px solid rgba(52,152,219,.4); }
+.zone-bar { display: inline-block; width: 18px; text-align: center; font-size: 11px; color: #aaa; }
+.note { background: rgba(142,197,255,0.08); border: 1px solid rgba(142,197,255,0.25); border-radius: 8px; padding: 10px 14px; color: #aaa; font-size: 12px; line-height: 1.9; margin-top: 16px; }
+.note b { color: #8ec5ff; }
+.warn { color: #f39c12; }
+.danger { color: #e74c3c; }
+.progress { height: 8px; background: #2d2d30; border-radius: 4px; overflow: hidden; margin: 6px 0; }
+.progress > div { height: 100%; width: 0; background: #0e639c; transition: width .15s; }
+.cards { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0; }
+.card { background: #252526; border: 1px solid #444; border-radius: 8px; padding: 10px 14px; min-width: 160px; }
+.card .t { color: #8ec5ff; font-size: 12px; }
+.card .v { color: #feca57; font-size: 18px; font-weight: 700; }
+</style>
+</head>
+<body>
+<h2>🎯 快8 候选池智能筛选</h2>
+<div class="sub">输入 <b>20-30 个候选号码</b>（1-80，空格/逗号/换行分隔）→ 结合历史数据从概率/统计多维度评分，辅助把其中最可能命中的 <b>6 个及以上</b> 号码筛出来。<br>快乐8每期从 1-80 开 20 个，单号每期理论概率 25%。</div>
+
+<div class="ctrl">
+    <label>统计窗口</label>
+    <select id="selW">
+        <option value="50">近 50 期</option>
+        <option value="100" selected>近 100 期</option>
+        <option value="200">近 200 期</option>
+        <option value="0">全部</option>
+    </select>
+    <button id="btnRun">🔍 评分筛选</button>
+    <button id="btnClear" class="gray">🧹 清空</button>
+</div>
+<textarea id="inNum" placeholder="如：03 07 12 18 25 30 33 41 47 52 58 61 64 66 70 71 73 75 77 78 80  （20-30 个，1-80）"></textarea>
+<div class="calc-time" id="calcTime"></div>
+<div id="result"><div class="sub">输入候选号码后点「评分筛选」</div></div>
+
+<h3>🧪 历史回测</h3>
+<div class="sub">模拟"候选池含 K 个正确号"的真实场景，用相同评分逻辑回测历史，看 Top N 平均能命中几个。用于评估本方法的实际筛选效果。</div>
+<div class="ctrl">
+    <label>回测期数</label>
+    <select id="btN">
+        <option value="50">近 50 期</option>
+        <option value="100" selected>近 100 期</option>
+        <option value="200">近 200 期</option>
+    </select>
+    <label>候选池大小 M</label>
+    <input id="btM" type="number" value="30" min="10" max="50">
+    <label>含正确号 K</label>
+    <input id="btK" type="number" value="10" min="4" max="20">
+    <label>每期抽样</label>
+    <input id="btT" type="number" value="8" min="1" max="30">
+    <button id="btnBack" class="gray">▶ 开始回测</button>
+</div>
+<div class="progress" id="btProg"><div></div></div>
+<div id="btResult"><div class="sub">点「开始回测」评估方法效果（与随机基线对比）</div></div>
+
+<div class="note">
+    <b>评分维度（综合分 = 加权求和，归一化 0-100）：</b><br>
+    · <b>① 近期热度 Z 值（权重 25%）</b>：窗口内该号出现次数 vs 理论期望(W×0.25) 的标准化得分，Z&gt;0 偏热。<br>
+    · <b>② 遗漏回补（20%）</b>：当前遗漏期数 vs 几何分布均值(3 期)。遗漏 3-5 期处于"回补黄金区"得分高；遗漏 0（上期刚出）按重号理论给中等；遗漏 10+ 可能进长冷。<br>
+    · <b>③ 趋势动量（20%）</b>：近 10 期频率 - 近 50 期频率，正值=上升态势。<br>
+    · <b>④ 重号延续（15%）</b>：近 3 期出现次数。快乐8相邻期平均重合 5 个号，适度活跃加分，过密(3次)提示回调。<br>
+    · <b>⑤ 候选池互证（20%）</b>：该号历史上出现后，其下一期命中候选池其他号的平均比例。高于 25% 说明与候选池整体正相关。<br>
+    <b>推荐方案：</b>🥇 胆码 Top6（最高置信） / Top8 扩展 / Top10 大复式，并附奇偶·大小·和值·8区·012路形态校验。<br>
+    <span class="danger">⚠️ 重要风险提示：</span>彩票每期<b>独立随机</b>，任何历史统计对下期<b>没有真正的预测效力</b>（大数定律下频率趋近 25%）。本工具仅提供<b>统计参考视角</b>辅助筛选，<b>不保证命中</b>。回测结果通常接近随机基线，请理性看待，量力投注。
+</div>
+<script>
+var DATA = ${dataJson};
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function pad2(n){return n<10?'0'+n:''+n;}
+function zcls(n){return 'zc'+Math.floor((n-1)/10);}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function parseNums(raw){
+    var out=[],cur='';
+    for(var i=0;i<=raw.length;i++){
+        var c=i<raw.length?raw.charAt(i):' ';
+        if(c>='0'&&c<='9')cur+=c;
+        else{if(cur){var v=parseInt(cur,10);if(v>=1&&v<=80&&out.indexOf(v)<0)out.push(v);cur='';}}
+    }
+    return out.sort(function(a,b){return a-b;});
+}
+function hasNum(arr,d){for(var i=0;i<arr.length;i++)if(arr[i]===d)return true;return false;}
+
+// 预计算（截至 endIdx 期，窗口 W）—— 所有指标基于 [endIdx-W+1 .. endIdx]
+function precompute(endIdx, W){
+    endIdx = Math.min(endIdx, DATA.length-1);
+    var start = Math.max(0, endIdx - W + 1);
+    var winN = endIdx - start + 1;
+    var freq = new Array(81).fill(0);
+    var miss = new Array(81).fill(0);
+    var mom = new Array(81).fill(0);
+    var rep = new Array(81).fill(0);
+    for(var r=start;r<=endIdx;r++){
+        var nm=DATA[r].num||[];
+        for(var j=0;j<nm.length;j++)freq[nm[j]]++;
+    }
+    var mu = winN * 0.25;
+    var sig = Math.sqrt(winN * 0.25 * 0.75) || 1;
+    for(var d=1;d<=80;d++){
+        var found=-1;
+        for(var r=endIdx;r>=0;r--){if(hasNum(DATA[r].num||[],d)){found=r;break;}}
+        miss[d] = found<0 ? (endIdx+1) : (endIdx - found);
+        var s=0; for(var r=Math.max(0,endIdx-9);r<=endIdx;r++){if(hasNum(DATA[r].num||[],d))s++;}
+        var sR = s / Math.min(10, endIdx+1);
+        var l=0; for(var r=Math.max(0,endIdx-49);r<=endIdx;r++){if(hasNum(DATA[r].num||[],d))l++;}
+        var lR = l / Math.min(50, endIdx+1);
+        mom[d] = sR - lR;
+        for(var r=Math.max(0,endIdx-2);r<=endIdx;r++){if(hasNum(DATA[r].num||[],d))rep[d]++;}
+    }
+    // 候选池互证矩阵：X 出现期的下一期 Y 出现频次
+    var coM=[]; for(var d=0;d<=80;d++){coM[d]=new Array(81).fill(0);}
+    var cnt=new Array(81).fill(0);
+    for(var r=start;r<endIdx;r++){
+        var nm=DATA[r].num||[]; var seen={};
+        for(var j=0;j<nm.length;j++)seen[nm[j]]=1;
+        var next=DATA[r+1].num||[];
+        for(var X in seen){
+            var xi=parseInt(X,10); cnt[xi]++;
+            for(var k=0;k<next.length;k++)coM[xi][next[k]]++;
+        }
+    }
+    return {winN:winN,start:start,endIdx:endIdx,freq:freq,mu:mu,sig:sig,miss:miss,mom:mom,rep:rep,coM:coM,cnt:cnt};
+}
+function missScore(m){
+    if(m===0)return 55;     // 上期刚出，重号理论 25%
+    if(m<=2)return 50;
+    if(m<=5)return 70;      // 回补黄金区
+    if(m<=9)return 60;
+    return 45;              // 长冷
+}
+function repScore(r){
+    if(r===0)return 40;
+    if(r===1)return 60;
+    if(r===2)return 75;
+    return 55;              // 近3期都出，过密回调
+}
+function scorePool(nums, pre){
+    var res=[];
+    for(var i=0;i<nums.length;i++){
+        var d=nums[i];
+        var Z=(pre.freq[d]-pre.mu)/pre.sig;
+        var freqZ=clamp(50+Z*25,0,100);
+        var ms=missScore(pre.miss[d]);
+        var mom=clamp(50+pre.mom[d]*200,0,100);
+        var rs=repScore(pre.rep[d]);
+        var sx=pre.cnt[d]||0, sum=0, cn=0;
+        for(var j=0;j<nums.length;j++){
+            if(nums[j]===d)continue;
+            if(sx>0){ sum += (pre.coM[d][nums[j]]||0)/sx; cn++; }
+        }
+        var coHit = cn>0 ? sum/cn : 0.25;
+        var coS=clamp((coHit-0.25)*200+50,0,100);
+        var total = freqZ*0.25 + ms*0.20 + mom*0.20 + rs*0.15 + coS*0.20;
+        res.push({d:d,freq:pre.freq[d],Z:Z,freqZ:freqZ,miss:pre.miss[d],missScore:ms,mom:mom,repeat:pre.rep[d],repScore:rs,coHit:coHit,coScore:coS,total:total});
+    }
+    res.sort(function(a,b){return b.total-a.total;});
+    return res;
+}
+function formCheck(nums){
+    var odd=0,even=0,big=0,small=0,sum=0;
+    var zone=[0,0,0,0,0,0,0,0],road=[0,0,0];
+    for(var i=0;i<nums.length;i++){
+        var n=nums[i];sum+=n;
+        if(n%2===1)odd++;else even++;
+        if(n>=41)big++;else small++;
+        zone[Math.floor((n-1)/10)]++;
+        road[n%3]++;
+    }
+    return {odd:odd,even:even,big:big,small:small,sum:sum,zone:zone,road:road};
+}
+function tempTag(freqZ){
+    if(freqZ>=60)return '<span class="tag hot">热</span>';
+    if(freqZ>=45)return '<span class="tag warm">温</span>';
+    return '<span class="tag cold">冷</span>';
+}
+function ballsHtml(arr, topSet, keeperSet){
+    var h='';
+    for(var i=0;i<arr.length;i++){
+        var cls=zcls(arr[i]);
+        if(keeperSet&&keeperSet.indexOf(arr[i])>=0)cls='keeper';
+        else if(topSet&&topSet.indexOf(arr[i])>=0)cls='top';
+        h+='<span class="ball '+cls+'">'+pad2(arr[i])+'</span>';
+    }
+    return h;
+}
+function formBlock(title, nums){
+    var f=formCheck(nums);
+    var h='<h3>'+title+'（'+nums.length+' 个）</h3>';
+    h+='<div style="margin:6px 0;">'+ballsHtml(nums,null,null)+'</div>';
+    var znames=['1-10','11-20','21-30','31-40','41-50','51-60','61-70','71-80'];
+    var zhtml=''; for(var i=0;i<8;i++){zhtml+='<span class="zone-bar '+zcls(i*10+1)+'">'+f.zone[i]+'</span>';}
+    h+='<table><thead><tr><th>奇偶</th><th>大小(≥41大)</th><th>和值</th><th>012路</th><th>8区分布</th></tr></thead><tbody>';
+    h+='<tr><td>'+f.odd+':'+f.even+'</td><td>'+f.big+':'+f.small+'</td><td>'+f.sum+' <span style="color:#aaa;">(均值≈'+(nums.length*40.5).toFixed(0)+')</span></td><td>'+f.road.join(':')+'</td><td>'+zhtml+'</td></tr>';
+    h+='</tbody></table>';
+    return h;
+}
+
+function runFilter(){
+    var raw=document.getElementById('inNum').value;
+    var W=parseInt(document.getElementById('selW').value,10);
+    if(W===0)W=DATA.length;
+    var nums=parseNums(raw);
+    var res=document.getElementById('result');
+    if(nums.length<6){res.innerHTML='<div class="sub">⚠️ 请输入至少 6 个号码（建议 20-30 个），当前 '+nums.length+' 个</div>';document.getElementById('calcTime').textContent='';return;}
+    if(nums.length>50){res.innerHTML='<div class="sub warn">⚠️ 号码过多（'+nums.length+'），已截断为 50 个</div>';nums=nums.slice(0,50);}
+    var t0=Date.now();
+    var pre=precompute(DATA.length-1, W);
+    var sc=scorePool(nums, pre);
+    var keeper=sc.slice(0,6).map(function(x){return x.d;});
+    var top8=sc.slice(0,8).map(function(x){return x.d;});
+    var top10=sc.slice(0,10).map(function(x){return x.d;});
+    var h='';
+    h+='<div class="stat">快乐8 候选池评分 · 窗口 '+pre.winN+' 期（共 '+DATA.length+' 期历史） · 候选 '+nums.length+' 个：'+nums.map(pad2).join(' ')+' · 候选池平均命中预期 = '+(nums.length*0.25).toFixed(1)+' 个（理论 25%）</div>';
+
+    // 推荐胆码卡片
+    h+='<div class="cards">';
+    h+='<div class="card"><div class="t">🥇 胆码 Top6（最高置信）</div><div style="margin-top:6px;">'+ballsHtml(keeper,null,null)+'</div></div>';
+    h+='<div class="card"><div class="t">扩展 Top8</div><div style="margin-top:6px;">'+ballsHtml(top8,null,null)+'</div></div>';
+    h+='<div class="card"><div class="t">大复式 Top10</div><div style="margin-top:6px;">'+ballsHtml(top10,null,null)+'</div></div>';
+    h+='</div>';
+
+    // 评分明细表
+    h+='<h3>📊 候选号评分明细（按综合分降序）</h3>';
+    h+='<div class="sub">综合分 = 热度Z×25% + 遗漏×20% + 动量×20% + 重号×15% + 互证×20%。前 6 名标红=胆码，7-10 标橙=扩展。</div>';
+    h+='<table><thead><tr><th>#</th><th>号码</th><th>热度Z</th><th>近W期/期望</th><th>遗漏</th><th>动量</th><th>近3期</th><th>互证</th><th class="l">综合分</th></tr></thead><tbody>';
+    for(var i=0;i<sc.length;i++){
+        var x=sc[i];
+        var cls=i<6?'keeper':(i<10?'top':'');
+        var bcls=i<6?'keeper':(i<10?'top':zcls(x.d));
+        var bar=Math.round(x.total);
+        h+='<tr><td>'+(i+1)+(i<6?' 🥇':(i<10?' 🟠':''))+'</td><td><span class="ball '+bcls+'">'+pad2(x.d)+'</span></td>';
+        h+='<td>'+(x.Z>=0?'+':'')+x.Z.toFixed(2)+'</td><td>'+x.freq+' / '+pre.mu.toFixed(1)+'</td>';
+        h+='<td>'+x.miss+'期'+tempTag(x.freqZ)+'</td><td>'+(x.mom>=0?'+':'')+(x.mom*100).toFixed(0)+'%</td>';
+        h+='<td>'+x.repeat+'次</td><td>'+(x.coHit*100).toFixed(0)+'%</td>';
+        h+='<td class="l"><span class="bar" style="width:'+(bar*1.2)+'px;"></span> <b style="color:#feca57;">'+x.total.toFixed(1)+'</b></td></tr>';
+    }
+    h+='</tbody></table>';
+
+    // 形态校验
+    h+=formBlock('🥇 胆码 Top6 形态校验', keeper);
+    h+=formBlock('🟠 扩展 Top10 形态校验', top10);
+
+    // 各维度解读
+    h+='<h3>🔍 维度解读</h3>';
+    var hottest=sc.slice().sort(function(a,b){return b.Z-a.Z;}).slice(0,5).map(function(x){return x.d;});
+    var longest=sc.slice().sort(function(a,b){return b.miss-a.miss;}).slice(0,5).map(function(x){return x.d;});
+    var rising=sc.slice().sort(function(a,b){return b.mom-a.mom;}).slice(0,5).map(function(x){return x.d;});
+    var coBest=sc.slice().sort(function(a,b){return b.coHit-a.coHit;}).slice(0,5).map(function(x){return x.d;});
+    h+='<table><thead><tr><th>维度</th><th>Top5 号码</th><th>说明</th></tr></thead><tbody>';
+    h+='<tr><td>🔥 最热(Z最高)</td><td>'+ballsHtml(hottest,null,null)+'</td><td class="l">窗口内出现次数远超期望</td></tr>';
+    h+='<tr><td>⏳ 遗漏最长</td><td>'+ballsHtml(longest,null,null)+'</td><td class="l">长期未出，按几何分布有回补预期</td></tr>';
+    h+='<tr><td>📈 动量最强</td><td>'+ballsHtml(rising,null,null)+'</td><td class="l">近10期频率明显高于近50期</td></tr>';
+    h+='<tr><td>🤝 互证最强</td><td>'+ballsHtml(coBest,null,null)+'</td><td class="l">出现后下期最常带动候选池其他号</td></tr>';
+    h+='</tbody></table>';
+
+    h+='<div class="sub">⚠️ 以上为历史统计参考，每期独立随机，不构成预测保证。建议胆码 Top6 为核心，Top10 做复式覆盖。</div>';
+    res.innerHTML=h;
+    document.getElementById('calcTime').textContent='⏱ '+new Date().toLocaleString('zh-CN')+' · 耗时 '+(Date.now()-t0)+'ms';
+}
+
+// 回测
+function lcg(seed){var s=seed>>>0; return function(){s=(s*1103515245+12345)&0x7fffffff; return s/0x7fffffff;};}
+function shuffle(arr, rnd){for(var i=arr.length-1;i>0;i--){var j=Math.floor(rnd()*(i+1));var t=arr[i];arr[i]=arr[j];arr[j]=t;}}
+function backtest(){
+    var Wsel=parseInt(document.getElementById('selW').value,10); if(Wsel===0)Wsel=DATA.length;
+    var backN=Math.min(parseInt(document.getElementById('btN').value,10), DATA.length-1);
+    var M=parseInt(document.getElementById('btM').value,10);
+    var K=Math.min(parseInt(document.getElementById('btK').value,10), 20, M);
+    var trials=parseInt(document.getElementById('btT').value,10);
+    var topNs=[6,8,10];
+    var topStr=['Top6','Top8','Top10'];
+    var acc=[]; for(var i=0;i<topNs.length;i++){acc.push({sum:0,cnt:0,dist:{0:0,1:0,2:0,3:0,4:0,5:0,6:0}});}
+    var startIdx=DATA.length-backN;
+    var todo=[];
+    for(var i=startIdx;i<DATA.length-1;i++)todo.push(i);
+    var idx=0;
+    var btRes=document.getElementById('btResult');
+    var prog=document.getElementById('btProg').firstElementChild;
+    btRes.innerHTML='<div class="sub">回测进行中…</div>';
+    function step(){
+        var batch=Math.min(8, todo.length-idx);
+        for(var b=0;b<batch;b++){
+            var i=todo[idx+b];
+            var pre=precompute(i, Wsel);
+            var truth=DATA[i+1].num||[];
+            var truthSet={}; for(var k=0;k<truth.length;k++)truthSet[truth[k]]=1;
+            var wrong=[]; for(var d=1;d<=80;d++)if(!truthSet[d])wrong.push(d);
+            for(var t=0;t<trials;t++){
+                var rnd=lcg(987654 + i*131 + t*17);
+                var poolT=truth.slice(); shuffle(poolT,rnd); poolT=poolT.slice(0,K);
+                var poolW=wrong.slice(); shuffle(poolW,rnd); poolW=poolW.slice(0,M-K);
+                var pool=poolT.concat(poolW); shuffle(pool,rnd);
+                var sc=scorePool(pool, pre);
+                for(var ti=0;ti<topNs.length;ti++){
+                    var N=topNs[ti]; var hit=0;
+                    for(var k=0;k<N&&k<sc.length;k++){if(truthSet[sc[k].d])hit++;}
+                    var a=acc[ti]; a.sum+=hit; a.cnt++;
+                    if(hit>6)hit=6; a.dist[hit]++;
+                }
+            }
+        }
+        idx+=batch;
+        prog.style.width=Math.round(idx/todo.length*100)+'%';
+        if(idx<todo.length){setTimeout(step,0);}
+        else{finishBt();}
+    }
+    function finishBt(){
+        var h='<div class="stat">回测完成 · '+backN+' 期 × 每期 '+trials+' 次抽样 = '+acc[0].cnt+' 次 · 候选池 '+M+' 个(含 '+K+' 正确) · 窗口 '+Wsel+' 期</div>';
+        h+='<table><thead><tr><th>方案</th><th>平均命中</th><th>随机基线</th><th>超越基线</th><th>命中≥4 概率</th><th>命中≥5 概率</th><th>命中=6 概率</th></tr></thead><tbody>';
+        for(var ti=0;ti<topNs.length;ti++){
+            var a=acc[ti]; var N=topNs[ti];
+            var avg=a.sum/a.cnt;
+            var base=N*K/M; // 超几何近似：从M含K抽N命中期望
+            var ge4=0,ge5=0,e6=0;
+            for(var k=4;k<=6;k++){ge4+=a.dist[k];}
+            for(var k=5;k<=6;k++){ge5+=a.dist[k];}
+            e6=a.dist[6];
+            ge4=ge4/a.cnt; ge5=ge5/a.cnt; e6=e6/a.cnt;
+            var diff=avg-base;
+            var diffStr=diff>=0?'<span style="color:#2ecc71;">+'+diff.toFixed(2)+'</span>':'<span style="color:#e74c3c;">'+diff.toFixed(2)+'</span>';
+            h+='<tr><td>'+topStr[ti]+'（选'+N+'）</td><td><b style="color:#feca57;">'+avg.toFixed(2)+'</b></td><td>'+base.toFixed(2)+'</td><td>'+diffStr+'</td><td>'+(ge4*100).toFixed(1)+'%</td><td>'+(ge5*100).toFixed(1)+'%</td><td>'+(e6*100).toFixed(1)+'%</td></tr>';
+        }
+        h+='</tbody></table>';
+        // 命中分布直方图
+        h+='<h3>📊 Top6 命中分布</h3>';
+        var d=acc[0].dist;
+        h+='<div style="display:flex;align-items:flex-end;gap:8px;height:80px;margin:8px 0;">';
+        var maxc=0; for(var k=0;k<=6;k++)if(d[k]>maxc)maxc=d[k];
+        for(var k=0;k<=6;k++){
+            var pct=d[k]/acc[0].cnt*100;
+            var hh=Math.round(pct/maxc*100||0);
+            h+='<div style="flex:1;text-align:center;"><div style="height:'+(hh*0.7)+'px;background:linear-gradient(180deg,#feca57,#e67e22);border-radius:3px 3px 0 0;margin:0 auto;width:60%;"></div><div style="color:#aaa;font-size:11px;margin-top:4px;">'+k+'中<br>'+pct.toFixed(1)+'%</div></div>';
+        }
+        h+='</div>';
+        h+='<div class="sub">💡 解读：平均命中 vs 随机基线（超几何期望 N×K/M）。若"超越基线"为正且命中≥4概率明显高于随机，说明评分有筛选价值；若接近基线则说明统计筛选对独立随机的彩票增益有限（这通常更接近真相）。<br>⚠️ 回测含随机抽样，每次结果略有差异；窗口越大越稳定。彩票独立随机，历史表现不代表未来。</div>';
+        btRes.innerHTML=h;
+    }
+    step();
+}
+
+document.getElementById('btnRun').addEventListener('click',runFilter);
+document.getElementById('btnClear').addEventListener('click',function(){document.getElementById('inNum').value='';document.getElementById('result').innerHTML='<div class="sub">已清空</div>';document.getElementById('calcTime').textContent='';});
+document.getElementById('btnBack').addEventListener('click',backtest);
+document.getElementById('inNum').addEventListener('keydown',function(e){if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();runFilter();}});
+document.getElementById('selW').addEventListener('change',function(){if(document.getElementById('inNum').value.trim())runFilter();});
+</script>
+</body>
+</html>`;
+}
+
+/**
+ * 快8 号码数论图谱（1-80 网格，标注 30 类特殊数）
+ * 纯前端数学计算，无数据依赖。点击号码查看其全部属性，点击图例属性高亮该类号码。
+ */
+function getKl8NumberAtlasHtml() {
+    return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>快8 号码数论图谱 · 1-80 特殊数标注</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #1e1e1e; color: #ddd; font-family: "Segoe UI","Microsoft YaHei",sans-serif; font-size: 13px; padding: 16px; }
+h2 { color: #e8a87c; margin-bottom: 6px; font-size: 20px; }
+h3 { color: #8ec5ff; margin: 16px 0 8px; font-size: 15px; }
+.sub { color: #aaa; font-size: 12px; line-height: 1.7; margin-bottom: 10px; }
+.wrap { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.legend { width: 260px; flex-shrink: 0; }
+.main { flex: 1; min-width: 600px; }
+.lgroup { background: #2d2d30; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
+.ltitle { color: #8ec5ff; font-size: 12px; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+.ltitle .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.pbtn { display: block; width: 100%; text-align: left; background: #3a3d41; color: #ddd; border: none; border-radius: 4px; padding: 4px 8px; font-size: 12px; margin-bottom: 3px; cursor: pointer; }
+.pbtn:hover { background: #4a4d51; }
+.pbtn.active { background: #b8860b; color: #fff; }
+.pbtn .pcnt { float: right; color: #feca57; font-size: 11px; }
+.pbtn.active .pcnt { color: #fff; }
+.grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; margin-bottom: 12px; }
+.cell { background: #252526; border: 2px solid #333; border-radius: 8px; padding: 6px 2px 4px; text-align: center; cursor: pointer; position: relative; min-height: 74px; transition: all .12s; }
+.cell:hover { border-color: #555; transform: translateY(-1px); }
+.cell.sel { border-color: #feca57; box-shadow: 0 0 8px rgba(254,202,87,.5); }
+.cell.hl { border-color: gold; box-shadow: 0 0 10px rgba(255,215,0,.7); transform: scale(1.06); }
+.cell.dim { opacity: .22; }
+.cnum { font-size: 18px; font-weight: 700; color: #fff; }
+.dots { margin-top: 5px; display: flex; justify-content: center; gap: 2px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: #3a3a3a; }
+.ccnt { position: absolute; top: 2px; right: 5px; font-size: 10px; color: #888; }
+.detail { background: #252526; border: 1px solid #444; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+.dhead { color: #feca57; font-size: 14px; margin-bottom: 8px; }
+.dhead b { color: #fff; font-size: 16px; }
+.dgroup { margin-bottom: 8px; }
+.gtag { display: inline-block; padding: 1px 8px; border-radius: 8px; color: #fff; font-size: 11px; margin-bottom: 4px; }
+.ditem { font-size: 12px; line-height: 1.9; padding-left: 8px; }
+.ditem b { color: #8ec5ff; }
+.ddesc { color: #aaa; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+.sbar { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+.sname { width: 92px; text-align: right; font-size: 12px; flex-shrink: 0; }
+.sbarwrap { flex: 1; height: 12px; background: #1a1a1a; border-radius: 3px; overflow: hidden; }
+.sbarfill { height: 100%; border-radius: 3px; }
+.scnt { width: 24px; color: #feca57; font-size: 12px; }
+.toprow { line-height: 2.4; margin-bottom: 8px; }
+.ball { display: inline-block; min-width: 26px; height: 26px; line-height: 26px; border-radius: 50%; text-align: center; font-size: 11px; font-weight: 700; color: #fff; margin: 1px 2px; padding: 0 3px; background: linear-gradient(135deg,#f39c12,#e67e22); cursor: pointer; }
+.note { background: rgba(142,197,255,0.08); border: 1px solid rgba(142,197,255,0.25); border-radius: 8px; padding: 10px 14px; color: #aaa; font-size: 12px; line-height: 1.9; margin-top: 12px; }
+.note b { color: #8ec5ff; }
+</style>
+</head>
+<body>
+<h2>🔢 快8 号码数论图谱</h2>
+<div class="sub">1-80 号码网格（10列×8行），每个号码标注其具备的 <b>30 类特殊数属性</b>。<b>点击号码</b>查看其全部属性与定义，<b>点击左侧图例属性</b>高亮该类所有号码。每格下方 6 个圆点对应 6 大类（命中亮色）。</div>
+<div class="wrap">
+  <div class="legend" id="legend"></div>
+  <div class="main">
+    <div class="grid" id="grid"></div>
+    <div class="detail" id="detail"></div>
+    <div id="stats"></div>
+  </div>
+</div>
+<div class="note">
+  <b>6 大类属性：</b><br>
+  · <span style="color:#3498db;">●</span> 质数系：质数 / 半素数 / 孪生素数 / 梅森素数 / 楔形数<br>
+  · <span style="color:#e67e22;">●</span> 幂与方：平方数 / 立方数 / 完全幂<br>
+  · <span style="color:#27ae60;">●</span> 多边形数：三角形 / 五边形 / 六边形 / 七边形 / 八边形<br>
+  · <span style="color:#9b59b6;">●</span> 中心形数：中心平方 / 中心三角形 / 中心六边形<br>
+  · <span style="color:#e74c3c;">●</span> 特殊序列：斐波那契 / 卢卡斯 / 回文 / 完全数 / 普罗尼克 / 高合成<br>
+  · <span style="color:#16a085;">●</span> 数论性质：丑数 / 过剩 / 哈沙德 / 史密斯 / 快乐 / 自守 / 卡普雷卡 / 阿姆斯特朗<br>
+  <b>💡 玩法参考：</b>可关注"属性密集号码"（命中多类特殊数）作为选号意象参考；但开奖独立随机，本图谱仅是数论趣味标注，无预测效力。
+</div>
+<script>
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function isPrime(n){if(n<2)return false;for(var d=2;d*d<=n;d++)if(n%d===0)return false;return true;}
+function primeFactors(n){var f=[],m=n;for(var d=2;d*d<=m;d++){while(m%d===0){f.push(d);m/=d;}}if(m>1)f.push(m);return f;}
+function sumDiv(n){if(n<2)return 0;var s=1;for(var i=2;i*i<=n;i++){if(n%i===0){s+=i;var j=n/i;if(j!==i)s+=j;}}return s;}
+function digitSum(n){var s=0;while(n){s+=n%10;n=Math.floor(n/10);}return s;}
+function isPalindrome(n){var s=''+n;return s===s.split('').reverse().join('');}
+function isUgly(n){if(n<1)return false;while(n%2===0)n/=2;while(n%3===0)n/=3;while(n%5===0)n/=5;return n===1;}
+function isHarshad(n){return n>=1&&n%digitSum(n)===0;}
+function isSquare(n){var r=Math.round(Math.sqrt(n));return r*r===n;}
+function isCube(n){var r=Math.round(Math.cbrt(n));return r*r*r===n;}
+function isPerfectPow(n){if(n===1)return true;if(n<4)return false;for(var a=2;a*a<=n;a++){var p=a*a;while(p<=n){if(p===n)return true;p*=a;}}return false;}
+function isTriangular(n){var k=Math.round((Math.sqrt(8*n+1)-1)/2);return k*(k+1)/2===n;}
+function isPentagonal(n){var k=Math.round((Math.sqrt(24*n+1)+1)/6);return k*(3*k-1)/2===n;}
+function isHexagonal(n){var k=Math.round((Math.sqrt(8*n+1)+1)/4);return k*(2*k-1)===n;}
+function isHeptagonal(n){var k=Math.round((Math.sqrt(40*n+9)+3)/10);return k*(5*k-3)/2===n;}
+function isOctagonal(n){var k=Math.round((Math.sqrt(3*n+1)+1)/3);return k*(3*k-2)===n;}
+function isCtrSquare(n){for(var k=1;k<=9;k++){if(k*k+(k-1)*(k-1)===n)return true;}return false;}
+function isCtrTri(n){for(var k=0;k<=10;k++){if((3*k*k+3*k+2)/2===n)return true;}return false;}
+function isCtrHex(n){for(var k=1;k<=9;k++){if(3*k*(k-1)+1===n)return true;}return false;}
+function isFib(n){var a=1,b=1;if(n===1)return true;while(b<=n){if(b===n)return true;var t=a+b;a=b;b=t;}return false;}
+function isLucas(n){var a=2,b=1;if(a===n||b===n)return true;while(b<=n){var t=a+b;a=b;b=t;if(a===n)return true;}return false;}
+function isPerfect(n){return n>=2&&sumDiv(n)===n;}
+function isPronic(n){for(var k=0;k<=9;k++){if(k*(k+1)===n)return true;}return false;}
+function isAbundant(n){return n>=2&&sumDiv(n)>n;}
+function isSphenic(n){var f=primeFactors(n);if(f.length!==3)return false;var u={};for(var i=0;i<f.length;i++)u[f[i]]=1;var c=0;for(var k in u)c++;return c===3;}
+function isSemiprime(n){return primeFactors(n).length===2;}
+function isTwin(n){return isPrime(n)&&(isPrime(n-2)||isPrime(n+2));}
+function isMersenne(n){if(!isPrime(n))return false;var p=n+1,t=p,exp=0;while(t>1){if(t%2!==0)return false;t/=2;exp++;}return exp>=2&&isPrime(exp);}
+function isHappy(n){var seen={};while(n!==1&&!seen[n]){seen[n]=1;var s=0;while(n){var d=n%10;s+=d*d;n=Math.floor(n/10);}n=s;}return n===1;}
+function isAutomorphic(n){var k=(''+n).length;return (n*n)%Math.pow(10,k)===n;}
+function isKaprekar(n){if(n<1)return false;var sq=''+(n*n);for(var i=1;i<sq.length;i++){var a=parseInt(sq.slice(0,i),10)||0;var b=parseInt(sq.slice(i),10);if(a+b===n&&b>0)return true;}return n===1;}
+function isSmith(n){if(n<2||isPrime(n))return false;var f=primeFactors(n);var fs=0;for(var i=0;i<f.length;i++)fs+=digitSum(f[i]);return digitSum(n)===fs;}
+function isArmstrong(n){var s=''+n,p=s.length,sum=0;for(var i=0;i<p;i++)sum+=Math.pow(+s.charAt(i),p);return sum===n;}
+function isHighComp(n){if(n<1)return false;var dn=0;for(var i=1;i<=n;i++)if(n%i===0)dn++;for(var i=1;i<n;i++){var di=0;for(var j=1;j<=i;j++)if(i%j===0)di++;if(di>=dn)return false;}return true;}
+
+var PROPS=[
+ {key:'prime',name:'质数',cat:'prime',desc:'大于1，只能被1和自身整除'},
+ {key:'semiprime',name:'半素数',cat:'prime',desc:'两个素数(可相同)之积'},
+ {key:'twin',name:'孪生素数',cat:'prime',desc:'与另一素数相差2'},
+ {key:'mersenne',name:'梅森素数',cat:'prime',desc:'n=2^p-1 形式的素数(p为素数)'},
+ {key:'sphenic',name:'楔形数',cat:'prime',desc:'三个不同素数之积'},
+ {key:'square',name:'平方数',cat:'power',desc:'n=k^2'},
+ {key:'cube',name:'立方数',cat:'power',desc:'n=k^3'},
+ {key:'perfectpow',name:'完全幂',cat:'power',desc:'n=a^b, b>=2'},
+ {key:'triangular',name:'三角形数',cat:'poly',desc:'n=k(k+1)/2'},
+ {key:'pentagonal',name:'五边形数',cat:'poly',desc:'n=k(3k-1)/2'},
+ {key:'hexagonal',name:'六边形数',cat:'poly',desc:'n=k(2k-1)'},
+ {key:'heptagonal',name:'七边形数',cat:'poly',desc:'n=k(5k-3)/2'},
+ {key:'octagonal',name:'八边形数',cat:'poly',desc:'n=k(3k-2)'},
+ {key:'ctrsquare',name:'中心平方数',cat:'center',desc:'k^2+(k-1)^2'},
+ {key:'ctrtri',name:'中心三角形数',cat:'center',desc:'(3k^2+3k+2)/2'},
+ {key:'ctrhex',name:'中心六边形数',cat:'center',desc:'3k(k-1)+1'},
+ {key:'fibonacci',name:'斐波那契数',cat:'seq',desc:'F(n)=F(n-1)+F(n-2), F(1)=F(2)=1'},
+ {key:'lucas',name:'卢卡斯数',cat:'seq',desc:'L(0)=2,L(1)=1,L(n)=L(n-1)+L(n-2)'},
+ {key:'palindrome',name:'回文数',cat:'seq',desc:'正反读相同'},
+ {key:'perfect',name:'完全数',cat:'seq',desc:'真因数之和等于自身'},
+ {key:'pronic',name:'普罗尼克数',cat:'seq',desc:'n=k(k+1)'},
+ {key:'highcomp',name:'高合成数',cat:'seq',desc:'约数个数多于所有更小的正整数'},
+ {key:'ugly',name:'丑数',cat:'theory',desc:'只含质因子2,3,5'},
+ {key:'abundant',name:'过剩数',cat:'theory',desc:'真因数之和大于自身'},
+ {key:'harshad',name:'哈沙德数',cat:'theory',desc:'能被各位数字之和整除'},
+ {key:'smith',name:'史密斯数',cat:'theory',desc:'合数，且各位和等于其质因数各位和'},
+ {key:'happy',name:'快乐数',cat:'theory',desc:'各位平方和反复求和最终到1'},
+ {key:'automorphic',name:'自守数',cat:'theory',desc:'n^2 的尾数是 n'},
+ {key:'kaprekar',name:'卡普雷卡数',cat:'theory',desc:'n^2 分成两半相加等于 n'},
+ {key:'armstrong',name:'阿姆斯特朗数',cat:'theory',desc:'n位数各位的n次方和等于自身(1-9)'}
+];
+var CATS=[
+ {key:'prime',name:'质数系',color:'#3498db'},
+ {key:'power',name:'幂与方',color:'#e67e22'},
+ {key:'poly',name:'多边形数',color:'#27ae60'},
+ {key:'center',name:'中心形数',color:'#9b59b6'},
+ {key:'seq',name:'特殊序列',color:'#e74c3c'},
+ {key:'theory',name:'数论性质',color:'#16a085'}
+];
+var CHECK={prime:isPrime,semiprime:isSemiprime,twin:isTwin,mersenne:isMersenne,sphenic:isSphenic,square:isSquare,cube:isCube,perfectpow:isPerfectPow,triangular:isTriangular,pentagonal:isPentagonal,hexagonal:isHexagonal,heptagonal:isHeptagonal,octagonal:isOctagonal,ctrsquare:isCtrSquare,ctrtri:isCtrTri,ctrhex:isCtrHex,fibonacci:isFib,lucas:isLucas,palindrome:isPalindrome,perfect:isPerfect,pronic:isPronic,highcomp:isHighComp,ugly:isUgly,abundant:isAbundant,harshad:isHarshad,smith:isSmith,happy:isHappy,automorphic:isAutomorphic,kaprekar:isKaprekar,armstrong:isArmstrong};
+var PMAP={};for(var i=0;i<PROPS.length;i++)PMAP[PROPS[i].key]=PROPS[i];
+// 预计算每个号码命中的属性
+var NP=[];
+for(var n=1;n<=80;n++){
+  var keys=[];var cats={};
+  for(var i=0;i<PROPS.length;i++){if(CHECK[PROPS[i].key](n)){keys.push(PROPS[i].key);cats[PROPS[i].cat]=1;}}
+  NP[n]={keys:keys,cats:cats};
+}
+function propCount(pk){var c=0;for(var n=1;n<=80;n++)if(NP[n].keys.indexOf(pk)>=0)c++;return c;}
+function catColor(ck){for(var i=0;i<CATS.length;i++)if(CATS[i].key===ck)return CATS[i].color;return '#888';}
+
+function renderGrid(){
+  var h='';
+  for(var n=1;n<=80;n++){
+    var np=NP[n];var dots='';
+    for(var ci=0;ci<CATS.length;ci++){var on=np.cats[CATS[ci].key];dots+='<span class="dot"'+(on?' style="background:'+CATS[ci].color+';"':'')+'></span>';}
+    h+='<div class="cell" data-n="'+n+'"><div class="cnum">'+n+'</div><div class="dots">'+dots+'</div><div class="ccnt">'+np.keys.length+'</div></div>';
+  }
+  document.getElementById('grid').innerHTML=h;
+}
+function renderLegend(){
+  var h='';
+  for(var ci=0;ci<CATS.length;ci++){
+    h+='<div class="lgroup"><div class="ltitle"><span class="dot" style="background:'+CATS[ci].color+';"></span>'+CATS[ci].name+'</div>';
+    for(var i=0;i<PROPS.length;i++){if(PROPS[i].cat!==CATS[ci].key)continue;
+      h+='<button class="pbtn" data-pk="'+PROPS[i].key+'" title="'+esc(PROPS[i].desc)+'">'+PROPS[i].name+'<span class="pcnt">'+propCount(PROPS[i].key)+'</span></button>';
+    }
+    h+='</div>';
+  }
+  document.getElementById('legend').innerHTML=h;
+}
+var selNum=1, hlProp=null;
+function selectNum(n){
+  selNum=n;
+  var cells=document.querySelectorAll('.cell');
+  for(var i=0;i<cells.length;i++){cells[i].classList.toggle('sel', parseInt(cells[i].dataset.n,10)===n);}
+  renderDetail();
+}
+function toggleProp(pk){
+  hlProp = (hlProp===pk)?null:pk;
+  var btns=document.querySelectorAll('.pbtn');
+  for(var i=0;i<btns.length;i++){btns[i].classList.toggle('active', btns[i].dataset.pk===hlProp);}
+  var cells=document.querySelectorAll('.cell');
+  for(var i=0;i<cells.length;i++){
+    var n=parseInt(cells[i].dataset.n,10);
+    var hit=hlProp&&NP[n].keys.indexOf(hlProp)>=0;
+    cells[i].classList.toggle('hl', !!hit);
+    cells[i].classList.toggle('dim', !!hlProp&&!hit);
+  }
+}
+function renderDetail(){
+  var n=selNum,np=NP[n];
+  var h='<div class="dhead">号码 <b>'+n+'</b> &nbsp;命中 <b>'+np.keys.length+'</b> 个属性'+(hlProp?'（当前高亮: '+PMAP[hlProp].name+' '+(np.keys.indexOf(hlProp)>=0?'<span style="color:#2ecc71;">✓命中</span>':'<span style="color:#e74c3c;">✗未命中</span>')+'）':'')+'</div>';
+  if(!np.keys.length){h+='<div class="sub">该号码无特殊属性</div>';document.getElementById('detail').innerHTML=h;return;}
+  for(var ci=0;ci<CATS.length;ci++){
+    var items=[];
+    for(var ki=0;ki<np.keys.length;ki++){var p=PMAP[np.keys[ki]];if(p.cat===CATS[ci].key)items.push(p);}
+    if(!items.length)continue;
+    h+='<div class="dgroup"><span class="gtag" style="background:'+CATS[ci].color+';">'+CATS[ci].name+'</span>';
+    for(var i=0;i<items.length;i++){h+='<div class="ditem"><b>'+items[i].name+'</b> <span class="ddesc">'+esc(items[i].desc)+'</span></div>';}
+    h+='</div>';
+  }
+  document.getElementById('detail').innerHTML=h;
+}
+function renderStats(){
+  var arr=[];
+  for(var i=0;i<PROPS.length;i++)arr.push({name:PROPS[i].name,key:PROPS[i].key,cat:PROPS[i].cat,cnt:propCount(PROPS[i].key)});
+  arr.sort(function(a,b){return b.cnt-a.cnt;});
+  var h='<h3>📊 各属性在 1-80 中的命中数量（降序）</h3><div class="stats">';
+  for(var i=0;i<arr.length;i++){var col=catColor(arr[i].cat);h+='<div class="sbar"><span class="sname" style="color:'+col+';">'+arr[i].name+'</span><div class="sbarwrap"><div class="sbarfill" style="width:'+(arr[i].cnt/80*100)+'%;background:'+col+';"></div></div><span class="scnt">'+arr[i].cnt+'</span></div>';}
+  h+='</div>';
+  var top=[];for(var n=1;n<=80;n++)top.push({n:n,cnt:NP[n].keys.length});
+  top.sort(function(a,b){return b.cnt-a.cnt;});
+  h+='<h3>🏆 属性最多的号码 Top 12（点击查看详情）</h3><div class="toprow">';
+  for(var i=0;i<12;i++){h+='<span class="ball" data-n="'+top[i].n+'">'+top[i].n+'</span><span style="color:#aaa;font-size:11px;margin-right:12px;">'+top[i].cnt+'种</span>';}
+  h+='</div>';
+  document.getElementById('stats').innerHTML=h;
+}
+renderGrid();renderLegend();renderStats();selectNum(1);
+document.getElementById('grid').addEventListener('click',function(e){var c=e.target.closest('.cell');if(!c)return;selectNum(parseInt(c.dataset.n,10));});
+document.getElementById('legend').addEventListener('click',function(e){var b=e.target.closest('.pbtn');if(!b)return;toggleProp(b.dataset.pk);});
+document.getElementById('stats').addEventListener('click',function(e){var b=e.target.closest('.ball');if(!b)return;selectNum(parseInt(b.dataset.n,10));});
+</script>
+</body>
+</html>`;
+}
+
+/**
+ * 快8 数论×冷热 融合推荐
+ * 把「号码数论图谱」(30类特殊属性密度) 与「冷热总榜」(全量热度/遗漏) 结合，
+ * 用散点图呈现 热度×属性 四象限，按可调权重给出综合评分推荐。
+ * @param {Array<Object>} history - 快乐8历史（旧→新）
+ */
+function getKl8AtlasPickHtml(history) {
+    const dataJson = JSON.stringify(history.map(h => ({ period: h.period, num: h.num || [] })));
+    return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>快8 数论×冷热 融合推荐</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0a0e1a; color: #ddd; font-family: "Segoe UI","Microsoft YaHei",sans-serif; font-size: 13px; padding: 16px; }
+h2 { color: #e8a87c; margin-bottom: 4px; font-size: 20px; }
+h3 { color: #8ec5ff; margin: 14px 0 8px; font-size: 15px; }
+.sub { color: #aaa; font-size: 12px; line-height: 1.7; margin-bottom: 10px; }
+.ctrl { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.ctrl label { color: #8ec5ff; font-size: 12px; }
+.ctrl select, .ctrl input[type=number] { background: #2d2d30; color: #ddd; border: 1px solid #555; border-radius: 5px; padding: 4px 8px; font-size: 13px; }
+.ctrl input[type=range] { width: 130px; vertical-align: middle; }
+.wval { color: #feca57; font-size: 12px; min-width: 64px; }
+button { background: #0e639c; color: #fff; border: none; border-radius: 5px; padding: 7px 18px; font-size: 13px; cursor: pointer; }
+button:hover { background: #1177bb; }
+.panel { background: rgba(20,30,50,0.5); border: 1px solid rgba(120,180,255,0.15); border-radius: 8px; padding: 14px; margin-bottom: 14px; }
+.scatter { position: relative; width: 100%; height: 440px; background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.2)); border: 1px solid #333; border-radius: 8px; margin-top: 8px; }
+.axis-x { position: absolute; left: 0; right: 0; border-top: 1px dashed #555; }
+.axis-y { position: absolute; top: 0; bottom: 0; border-left: 1px dashed #555; }
+.axlabel { position: absolute; font-size: 10px; color: #888; padding: 0 4px; }
+.quad { position: absolute; font-size: 10px; color: #666; padding: 2px 6px; }
+.pt { position: absolute; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; color: #fff; cursor: pointer; border: 1px solid rgba(255,255,255,0.3); transform: translate(-50%, 50%); transition: transform .1s; }
+.pt:hover { transform: translate(-50%, 50%) scale(1.25); z-index: 5; }
+.pt.sel { border: 2px solid #feca57; box-shadow: 0 0 10px rgba(254,202,87,.8); z-index: 6; }
+.cards { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0; }
+.card { background: #252526; border: 1px solid #444; border-radius: 8px; padding: 10px 14px; min-width: 180px; }
+.card .t { color: #8ec5ff; font-size: 12px; }
+.card .v { color: #feca57; font-size: 15px; font-weight: 700; margin-top: 4px; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+th, td { border: 1px solid #444; padding: 4px 6px; text-align: center; font-size: 12px; }
+th { background: #2d2d30; color: #8ec5ff; }
+td.l { text-align: left; }
+.ball { display: inline-block; min-width: 26px; height: 26px; line-height: 26px; border-radius: 50%; text-align: center; font-size: 11px; font-weight: 700; color: #fff; margin: 1px 2px; padding: 0 3px; cursor: pointer; }
+.bar { display: inline-block; height: 10px; border-radius: 3px; vertical-align: middle; background: linear-gradient(90deg,#3498db,#f1c40f,#e74c3c); }
+.grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; margin-top: 8px; }
+.cell { border-radius: 6px; padding: 5px 2px 3px; text-align: center; cursor: pointer; position: relative; min-height: 56px; border: 1px solid #333; transition: all .1s; }
+.cell:hover { transform: translateY(-1px); }
+.cell.sel { border-color: #feca57; box-shadow: 0 0 8px rgba(254,202,87,.5); }
+.cnum { font-size: 16px; font-weight: 700; color: #fff; }
+.ccnt { position: absolute; top: 1px; right: 4px; font-size: 9px; color: #ffe; background: rgba(0,0,0,.4); border-radius: 6px; padding: 0 3px; }
+.cmiss { font-size: 10px; color: #ccc; margin-top: 2px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: #aaa; margin: 6px 0; }
+.legend span { display: inline-flex; align-items: center; gap: 4px; }
+.legend i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.note { background: rgba(142,197,255,0.08); border: 1px solid rgba(142,197,255,0.25); border-radius: 8px; padding: 10px 14px; color: #aaa; font-size: 12px; line-height: 1.9; margin-top: 12px; }
+.note b { color: #8ec5ff; }
+.danger { color: #e74c3c; }
+</style>
+</head>
+<body>
+<h2>🌟 快8 数论×冷热 融合推荐</h2>
+<div class="sub">把 <b>号码数论图谱</b>（30类特殊属性密度/稀有度）与 <b>冷热总榜</b>（全量热度Z/遗漏/近50期动量）结合 → 综合评分选号。<br>散点图：横轴=热度Z（左冷右热），纵轴=特殊属性数（下少上多）。<b>右上</b>=热门特殊号，<b>左上</b>=冷门特殊号（回补候选）。</div>
+
+<div class="ctrl">
+    <label>统计窗口</label>
+    <select id="selW">
+        <option value="100">近 100 期</option>
+        <option value="200">近 200 期</option>
+        <option value="0" selected>全部</option>
+    </select>
+    <label>推荐策略</label>
+    <select id="selStrat">
+        <option value="balanced">均衡（冷热50%+数论50%）</option>
+        <option value="hot">偏冷热（70%+30%）</option>
+        <option value="atlas">偏数论（30%+70%）</option>
+        <option value="coldRebound">冷号回补（仅冷池，数论+遗漏）</option>
+        <option value="hotSpecial">热号特殊（仅热池，热度+数论）</option>
+    </select>
+    <label>冷热权重</label>
+    <input id="rngW" type="range" min="0" max="100" value="50">
+    <span class="wval" id="wval">50% / 50%</span>
+    <label>推荐个数</label>
+    <select id="selN">
+        <option value="6">Top 6</option>
+        <option value="8" selected>Top 8</option>
+        <option value="10">Top 10</option>
+        <option value="12">Top 12</option>
+    </select>
+    <button id="btnRun">🔍 重新推荐</button>
+</div>
+
+<div class="panel">
+<h3>📊 热度 × 数论 散点图（点击号码查看详情）</h3>
+<div class="legend">
+    <span><i style="background:#e74c3c;"></i>很热</span>
+    <span><i style="background:#e67e22;"></i>热</span>
+    <span><i style="background:#f1c40f;"></i>温</span>
+    <span><i style="background:#3498db;"></i>冷</span>
+    <span><i style="background:#2c3e50;"></i>很冷</span>
+    <span style="margin-left:20px;">点大小=综合分，点位置=热度Z(横)/属性数(纵)</span>
+</div>
+<div class="scatter" id="scatter"></div>
+</div>
+
+<div class="cards" id="cards"></div>
+<div id="formCheck"></div>
+
+<div class="panel">
+<h3>📋 综合评分明细（80号，按综合分降序）</h3>
+<div class="sub" id="tblSub"></div>
+<table id="tbl"><thead><tr><th>#</th><th>号码</th><th>温度</th><th>热度Z</th><th>近W期</th><th>遗漏</th><th>近50</th><th>属性数</th><th>稀有度</th><th>冷热分</th><th>数论分</th><th class="l">综合分</th></tr></thead><tbody id="tblBody"></tbody></table>
+</div>
+
+<div class="panel">
+<h3>🔥 冷热×数论 热力网格（背景=温度，角标=属性数）</h3>
+<div class="grid" id="grid"></div>
+</div>
+
+<div class="panel">
+<h3>🔎 号码详情</h3>
+<div id="detail"><div class="sub">点击散点图或网格中任一号码查看其冷热数据与全部数论属性。</div></div>
+</div>
+
+<div class="note">
+    <b>评分构成：</b><br>
+    · <b>冷热分</b> = 热度Z分(50%) + 遗漏回补(20%) + 近50期动量(30%)。Z值=出现次数相对理论期望(W×25%)的标准化得分。<br>
+    · <b>数论分</b> = 属性数量分(50%) + 属性稀有度分(50%)。稀有度=该号各属性的"1/全局命中数"之和，越罕见的属性加分越多。<br>
+    · <b>综合分</b> = 冷热分×权重 + 数论分×(1−权重)，权重由滑块/策略控制。<br>
+    <span class="danger">⚠️ 风险提示：</span>彩票每期独立随机，冷热与数论属性对下期<b>无真正预测效力</b>。本工具仅把两个统计维度可视化融合供参考，<b>不保证命中</b>，请理性投注。
+</div>
+<script>
+var DATA = ${dataJson};
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function pad2(n){return n<10?'0'+n:''+n;}
+
+/* ===== 30 类数论属性算法（与图谱一致） ===== */
+function isPrime(n){if(n<2)return false;for(var d=2;d*d<=n;d++)if(n%d===0)return false;return true;}
+function primeFactors(n){var f=[],m=n;for(var d=2;d*d<=m;d++){while(m%d===0){f.push(d);m/=d;}}if(m>1)f.push(m);return f;}
+function sumDiv(n){if(n<2)return 0;var s=1;for(var i=2;i*i<=n;i++){if(n%i===0){s+=i;var j=n/i;if(j!==i)s+=j;}}return s;}
+function digitSum(n){var s=0;while(n){s+=n%10;n=Math.floor(n/10);}return s;}
+function isPalindrome(n){var s=''+n;return s===s.split('').reverse().join('');}
+function isUgly(n){if(n<1)return false;while(n%2===0)n/=2;while(n%3===0)n/=3;while(n%5===0)n/=5;return n===1;}
+function isHarshad(n){return n>=1&&n%digitSum(n)===0;}
+function isSquare(n){var r=Math.round(Math.sqrt(n));return r*r===n;}
+function isCube(n){var r=Math.round(Math.cbrt(n));return r*r*r===n;}
+function isPerfectPow(n){if(n===1)return true;if(n<4)return false;for(var a=2;a*a<=n;a++){var p=a*a;while(p<=n){if(p===n)return true;p*=a;}}return false;}
+function isTriangular(n){var k=Math.round((Math.sqrt(8*n+1)-1)/2);return k*(k+1)/2===n;}
+function isPentagonal(n){var k=Math.round((Math.sqrt(24*n+1)+1)/6);return k*(3*k-1)/2===n;}
+function isHexagonal(n){var k=Math.round((Math.sqrt(8*n+1)+1)/4);return k*(2*k-1)===n;}
+function isHeptagonal(n){var k=Math.round((Math.sqrt(40*n+9)+3)/10);return k*(5*k-3)/2===n;}
+function isOctagonal(n){var k=Math.round((Math.sqrt(3*n+1)+1)/3);return k*(3*k-2)===n;}
+function isCtrSquare(n){for(var k=1;k<=9;k++){if(k*k+(k-1)*(k-1)===n)return true;}return false;}
+function isCtrTri(n){for(var k=0;k<=10;k++){if((3*k*k+3*k+2)/2===n)return true;}return false;}
+function isCtrHex(n){for(var k=1;k<=9;k++){if(3*k*(k-1)+1===n)return true;}return false;}
+function isFib(n){var a=1,b=1;if(n===1)return true;while(b<=n){if(b===n)return true;var t=a+b;a=b;b=t;}return false;}
+function isLucas(n){var a=2,b=1;if(a===n||b===n)return true;while(b<=n){var t=a+b;a=b;b=t;if(a===n)return true;}return false;}
+function isPerfect(n){return n>=2&&sumDiv(n)===n;}
+function isPronic(n){for(var k=0;k<=9;k++){if(k*(k+1)===n)return true;}return false;}
+function isAbundant(n){return n>=2&&sumDiv(n)>n;}
+function isSphenic(n){var f=primeFactors(n);if(f.length!==3)return false;var u={};for(var i=0;i<f.length;i++)u[f[i]]=1;var c=0;for(var k in u)c++;return c===3;}
+function isSemiprime(n){return primeFactors(n).length===2;}
+function isTwin(n){return isPrime(n)&&(isPrime(n-2)||isPrime(n+2));}
+function isMersenne(n){if(!isPrime(n))return false;var p=n+1,t=p,exp=0;while(t>1){if(t%2!==0)return false;t/=2;exp++;}return exp>=2&&isPrime(exp);}
+function isHappy(n){var seen={};while(n!==1&&!seen[n]){seen[n]=1;var s=0;while(n){var d=n%10;s+=d*d;n=Math.floor(n/10);}n=s;}return n===1;}
+function isAutomorphic(n){var k=(''+n).length;return (n*n)%Math.pow(10,k)===n;}
+function isKaprekar(n){if(n<1)return false;var sq=''+(n*n);for(var i=1;i<sq.length;i++){var a=parseInt(sq.slice(0,i),10)||0;var b=parseInt(sq.slice(i),10);if(a+b===n&&b>0)return true;}return n===1;}
+function isSmith(n){if(n<2||isPrime(n))return false;var f=primeFactors(n);var fs=0;for(var i=0;i<f.length;i++)fs+=digitSum(f[i]);return digitSum(n)===fs;}
+function isArmstrong(n){var s=''+n,p=s.length,sum=0;for(var i=0;i<p;i++)sum+=Math.pow(+s.charAt(i),p);return sum===n;}
+function isHighComp(n){if(n<1)return false;var dn=0;for(var i=1;i<=n;i++)if(n%i===0)dn++;for(var i=1;i<n;i++){var di=0;for(var j=1;j<=i;j++)if(i%j===0)di++;if(di>=dn)return false;}return true;}
+var PROPS=[
+ {key:'prime',name:'质数',cat:'prime'},{key:'semiprime',name:'半素数',cat:'prime'},{key:'twin',name:'孪生素数',cat:'prime'},{key:'mersenne',name:'梅森素数',cat:'prime'},{key:'sphenic',name:'楔形数',cat:'prime'},
+ {key:'square',name:'平方数',cat:'power'},{key:'cube',name:'立方数',cat:'power'},{key:'perfectpow',name:'完全幂',cat:'power'},
+ {key:'triangular',name:'三角形数',cat:'poly'},{key:'pentagonal',name:'五边形数',cat:'poly'},{key:'hexagonal',name:'六边形数',cat:'poly'},{key:'heptagonal',name:'七边形数',cat:'poly'},{key:'octagonal',name:'八边形数',cat:'poly'},
+ {key:'ctrsquare',name:'中心平方数',cat:'center'},{key:'ctrtri',name:'中心三角形数',cat:'center'},{key:'ctrhex',name:'中心六边形数',cat:'center'},
+ {key:'fibonacci',name:'斐波那契数',cat:'seq'},{key:'lucas',name:'卢卡斯数',cat:'seq'},{key:'palindrome',name:'回文数',cat:'seq'},{key:'perfect',name:'完全数',cat:'seq'},{key:'pronic',name:'普罗尼克数',cat:'seq'},{key:'highcomp',name:'高合成数',cat:'seq'},
+ {key:'ugly',name:'丑数',cat:'theory'},{key:'abundant',name:'过剩数',cat:'theory'},{key:'harshad',name:'哈沙德数',cat:'theory'},{key:'smith',name:'史密斯数',cat:'theory'},{key:'happy',name:'快乐数',cat:'theory'},{key:'automorphic',name:'自守数',cat:'theory'},{key:'kaprekar',name:'卡普雷卡数',cat:'theory'},{key:'armstrong',name:'阿姆斯特朗数',cat:'theory'}
+];
+var PMAP={};for(var i=0;i<PROPS.length;i++)PMAP[PROPS[i].key]=PROPS[i];
+var CHECK={prime:isPrime,semiprime:isSemiprime,twin:isTwin,mersenne:isMersenne,sphenic:isSphenic,square:isSquare,cube:isCube,perfectpow:isPerfectPow,triangular:isTriangular,pentagonal:isPentagonal,hexagonal:isHexagonal,heptagonal:isHeptagonal,octagonal:isOctagonal,ctrsquare:isCtrSquare,ctrtri:isCtrTri,ctrhex:isCtrHex,fibonacci:isFib,lucas:isLucas,palindrome:isPalindrome,perfect:isPerfect,pronic:isPronic,highcomp:isHighComp,ugly:isUgly,abundant:isAbundant,harshad:isHarshad,smith:isSmith,happy:isHappy,automorphic:isAutomorphic,kaprekar:isKaprekar,armstrong:isArmstrong};
+var CATCOLOR={prime:'#3498db',power:'#e67e22',poly:'#27ae60',center:'#9b59b6',seq:'#e74c3c',theory:'#16a085'};
+// 预计算数论属性（不随窗口变化）
+var PROPS_N=[];
+for(var n=1;n<=80;n++){var keys=[];for(var i=0;i<PROPS.length;i++){if(CHECK[PROPS[i].key](n))keys.push(PROPS[i].key);}PROPS_N[n]=keys;}
+var PROP_GLOBAL={};for(var i=0;i<PROPS.length;i++){var c=0;for(var n=1;n<=80;n++)if(PROPS_N[n].indexOf(PROPS[i].key)>=0)c++;PROP_GLOBAL[PROPS[i].key]=c;}
+var MAX_PROP=0,MAX_RAR=0;
+for(var n=1;n<=80;n++){var pc=PROPS_N[n].length;if(pc>MAX_PROP)MAX_PROP=pc;var rar=0;for(var i=0;i<PROPS_N[n].length;i++)rar+=1/PROP_GLOBAL[PROPS_N[n][i]];if(rar>MAX_RAR)MAX_RAR=rar;}
+var AVG_PROP=0;for(var n=1;n<=80;n++)AVG_PROP+=PROPS_N[n].length;AVG_PROP/=80;
+
+/* ===== 冷热统计（窗口可变） ===== */
+function calcHeat(W){
+  var all=DATA, start=W===0?0:Math.max(0,all.length-W), win=all.slice(start);
+  var N=win.length;
+  var cnt={},miss={},prev={},r50N=Math.min(50,N);
+  for(var n=1;n<=80;n++){cnt[n]=0;miss[n]=N;prev[n]=-1;}
+  for(var i=0;i<N;i++){var nm=win[i].num||[];for(var j=0;j<nm.length;j++){var x=nm[j];if(x<1||x>80)continue;cnt[x]++;prev[x]=i;}}
+  for(var n=1;n<=80;n++){miss[n]=prev[n]<0?N:(N-1-prev[n]);}
+  var r50={};for(var n=1;n<=80;n++)r50[n]=0;
+  for(var i=N-r50N;i<N;i++){var nm=win[i].num||[];for(var j=0;j<nm.length;j++){var x=nm[j];if(x>=1&&x<=80)r50[x]++;}}
+  var exp=N*0.25, sd=Math.sqrt(N*0.25*0.75)||1;
+  var z={};for(var n=1;n<=80;n++)z[n]=(cnt[n]-exp)/sd;
+  return {N:N,cnt:cnt,miss:miss,r50:r50,exp:exp,sd:sd,z:z,r50N:r50N};
+}
+function bucketOf(z){return z>=1?'vh':(z>=0.5?'h':(z>-0.5?'w':(z>-1?'c':'vc')));}
+var BCOLOR={vh:'#e74c3c',h:'#e67e22',w:'#f1c40f',c:'#3498db',vc:'#2c3e50'};
+var BNAME={vh:'很热',h:'热',w:'温',c:'冷',vc:'很冷'};
+function missScore(m){if(m===0)return 55;if(m<=2)return 50;if(m<=5)return 70;if(m<=9)return 60;return 45;}
+
+var selNum=0, lastRows=[];
+
+function recalc(){
+  var W=parseInt(document.getElementById('selW').value,10);
+  var strat=document.getElementById('selStrat').value;
+  var N=parseInt(document.getElementById('selN').value,10);
+  var heat=calcHeat(W);
+  // 权重
+  var wHot = strat==='balanced'?0.5:(strat==='hot'?0.7:(strat==='atlas'?0.3:0.5));
+  if(strat==='balanced'||strat==='hot'||strat==='atlas'){document.getElementById('rngW').value=Math.round(wHot*100);}
+  document.getElementById('wval').textContent=Math.round(wHot*100)+'% / '+Math.round((1-wHot)*100)+'%';
+  var rows=[];
+  for(var n=1;n<=80;n++){
+    var z=heat.z[n];
+    var zScore=clamp(50+z*15,0,100);
+    var ms=missScore(heat.miss[n]);
+    var r50Rate=heat.r50[n]/Math.min(50,heat.N);
+    var momScore=clamp(50+(r50Rate-0.25)*200,0,100);
+    var hotScore=zScore*0.5+ms*0.2+momScore*0.3;
+    var pc=PROPS_N[n].length;
+    var rar=0;for(var i=0;i<pc;i++)rar+=1/PROP_GLOBAL[PROPS_N[n][i]];
+    var cntScore=MAX_PROP>0?pc/MAX_PROP*100:0;
+    var rarScore=MAX_RAR>0?rar/MAX_RAR*100:0;
+    var atlasScore=cntScore*0.5+rarScore*0.5;
+    var total;
+    if(strat==='coldRebound'){total = (z<0?atlasScore*0.6+ms*0.4:-1);}      // 仅冷池(z<0)
+    else if(strat==='hotSpecial'){total = (z>=0?hotScore*0.5+atlasScore*0.5:-1);} // 仅热池(z>=0)
+    else {total = hotScore*wHot + atlasScore*(1-wHot);}
+    rows.push({n:n,z:z,cnt:heat.cnt[n],miss:heat.miss[n],r50:heat.r50[n],r50N:heat.r50N,bucket:bucketOf(z),pc:pc,rar:rar,hotScore:hotScore,atlasScore:atlasScore,total:total});
+  }
+  rows.sort(function(a,b){return b.total-a.total;});
+  lastRows=rows;
+  renderScatter(rows,heat);
+  renderTable(rows,heat);
+  renderGrid(rows);
+  renderCards(rows,N,strat);
+  if(selNum)renderDetail();
+}
+
+function renderScatter(rows,heat){
+  var zs=[];for(var i=0;i<rows.length;i++)zs.push(rows[i].z);
+  var minZ=Math.min.apply(null,zs),maxZ=Math.max.apply(null,zs);
+  if(maxZ===minZ){maxZ=minZ+1;}
+  var zeroX=(0-minZ)/(maxZ-minZ)*100;
+  var avgY=AVG_PROP/MAX_PROP*100;
+  var h='<div class="axis-x" style="left:0;right:0;bottom:'+avgY+'%;"></div>';
+  h+='<div class="axis-y" style="top:0;bottom:0;left:'+zeroX+'%;"></div>';
+  h+='<span class="axlabel" style="left:2px;bottom:'+(avgY+1)+'%;">属性均值 '+AVG_PROP.toFixed(1)+'</span>';
+  h+='<span class="axlabel" style="left:'+(zeroX+1)+'%;top:2px;">Z=0</span>';
+  h+='<span class="axlabel" style="left:2px;top:2px;">↑属性多</span>';
+  h+='<span class="axlabel" style="right:2px;bottom:1px;">热→</span><span class="axlabel" style="left:2px;bottom:1px;">←冷</span>';
+  h+='<span class="quad" style="left:'+(zeroX+1)+'%;top:2px;color:#e74c3c;">右上 热门特殊</span>';
+  h+='<span class="quad" style="right:2px;top:2px;color:#3498db;">左上 冷门特殊(回补)</span>';
+  for(var i=0;i<rows.length;i++){
+    var r=rows[i];
+    var x=(r.z-minZ)/(maxZ-minZ)*100;
+    var y=r.pc/MAX_PROP*100;
+    var size=10+r.total/100*16;
+    var col=BCOLOR[r.bucket];
+    var sel=selNum===r.n?'sel':'';
+    h+='<div class="pt '+sel+'" data-n="'+r.n+'" style="left:'+x+'%;bottom:'+y+'%;width:'+size+'px;height:'+size+'px;background:'+col+';" title="'+r.n+'号 Z='+r.z.toFixed(2)+' 属性'+r.pc+' 综合'+r.total.toFixed(1)+'">'+r.n+'</div>';
+  }
+  document.getElementById('scatter').innerHTML=h;
+}
+
+function renderTable(rows,heat){
+  var sub='窗口 '+heat.N+' 期（共 '+DATA.length+' 期历史） · 理论期望 '+heat.exp.toFixed(1)+' 次/号 · 属性均值 '+AVG_PROP.toFixed(1)+' · 最大属性数 '+MAX_PROP;
+  document.getElementById('tblSub').textContent=sub;
+  var h='';
+  for(var i=0;i<rows.length;i++){
+    var r=rows[i];
+    h+='<tr><td>'+(i+1)+'</td><td><span class="ball" data-n="'+r.n+'" style="background:'+BCOLOR[r.bucket]+';">'+r.n+'</span></td>';
+    h+='<td style="color:'+BCOLOR[r.bucket]+';">'+BNAME[r.bucket]+'</td>';
+    h+='<td>'+(r.z>=0?'+':'')+r.z.toFixed(2)+'</td><td>'+r.cnt+'</td><td>'+r.miss+'期</td><td>'+r.r50+'/'+r.r50N+'</td>';
+    h+='<td>'+r.pc+'</td><td>'+r.rar.toFixed(2)+'</td><td>'+r.hotScore.toFixed(1)+'</td><td>'+r.atlasScore.toFixed(1)+'</td>';
+    h+='<td class="l"><span class="bar" style="width:'+(r.total*1.0)+'px;"></span> <b style="color:#feca57;">'+r.total.toFixed(1)+'</b></td></tr>';
+  }
+  document.getElementById('tblBody').innerHTML=h;
+}
+
+function renderGrid(rows){
+  var byN={};for(var i=0;i<rows.length;i++)byN[rows[i].n]=rows[i];
+  var h='';
+  for(var n=1;n<=80;n++){
+    var r=byN[n];
+    var bg=BCOLOR[r.bucket];
+    var op=0.25+r.total/100*0.6;
+    var sel=selNum===n?'sel':'';
+    h+='<div class="cell '+sel+'" data-n="'+n+'" style="background:'+bg+';opacity:'+op.toFixed(2)+';"><div class="cnum">'+n+'</div><div class="cmiss">遗漏'+r.miss+'</div><div class="ccnt">'+r.pc+'属</div></div>';
+  }
+  document.getElementById('grid').innerHTML=h;
+}
+
+function formCheck(nums){
+  var odd=0,even=0,big=0,small=0,sum=0,zone=[0,0,0,0,0,0,0,0],road=[0,0,0];
+  for(var i=0;i<nums.length;i++){var x=nums[i];sum+=x;if(x%2===1)odd++;else even++;if(x>=41)big++;else small++;zone[Math.floor((x-1)/10)]++;road[x%3]++;}
+  return {odd:odd,even:even,big:big,small:small,sum:sum,zone:zone,road:road};
+}
+function ballsHtml(arr){var h='';for(var i=0;i<arr.length;i++){var r=null;for(var j=0;j<lastRows.length;j++){if(lastRows[j].n===arr[i]){r=lastRows[j];break;}}var col=r?BCOLOR[r.bucket]:'#888';h+='<span class="ball" data-n="'+arr[i]+'" style="background:'+col+';">'+arr[i]+'</span>';}return h;}
+function renderCards(rows,N,strat){
+  var top=rows.slice(0,N).map(function(r){return r.n;});
+  var stratName=document.getElementById('selStrat').options[document.getElementById('selStrat').selectedIndex].text;
+  var h='<div class="card"><div class="t">🥇 推荐 '+stratName.split('（')[0]+' Top'+N+'</div><div class="v" style="font-size:13px;margin-top:6px;">'+ballsHtml(top)+'</div></div>';
+  var f=formCheck(top);
+  var zhtml='';for(var i=0;i<8;i++)zhtml+='<span style="display:inline-block;width:22px;text-align:center;color:#aaa;">'+f.zone[i]+'</span>';
+  h+='<div class="card"><div class="t">形态校验</div><div style="font-size:12px;line-height:1.9;margin-top:4px;">奇偶 '+f.odd+':'+f.even+' · 大小 '+f.big+':'+f.small+'<br>和值 '+f.sum+' (均值'+(N*40.5).toFixed(0)+') · 012路 '+f.road.join(':')+'<br>8区: '+zhtml+'</div></div>';
+  var zh=rows.slice(0,N).reduce(function(a,r){return a+(r.z>=0?1:0);},0);
+  h+='<div class="card"><div class="t">组合温度构成</div><div class="v" style="font-size:13px;margin-top:4px;">热/温 '+zh+' : 冷/温 '+(N-zh)+'</div><div style="font-size:11px;color:#aaa;margin-top:2px;">属性总数 '+top.reduce(function(a,n){return a+PROPS_N[n].length;},0)+' · 平均综合 '+(rows.slice(0,N).reduce(function(a,r){return a+r.total;},0)/N).toFixed(1)+'</div></div>';
+  document.getElementById('cards').innerHTML=h;
+  // 形态校验独立块
+  var fc=document.getElementById('formCheck');
+  fc.innerHTML='<div class="panel"><h3>🧪 推荐组合详细形态</h3><table><thead><tr><th>组合</th><th>奇偶</th><th>大小(≥41大)</th><th>和值</th><th>012路</th><th>8区分布</th></tr></thead><tbody>'
+    +'<tr><td>'+ballsHtml(top)+'</td><td>'+f.odd+':'+f.even+'</td><td>'+f.big+':'+f.small+'</td><td>'+f.sum+'</td><td>'+f.road.join(':')+'</td><td>'+zhtml+'</td></tr>'
+    +'</tbody></table><div class="sub">💡 理论上快乐8每期开20个号，选'+N+'个号的随机命中期望 = '+N+'×20/80 = '+(N*0.25).toFixed(1)+' 个。本组合为统计融合参考，实际命中仍取决于独立随机开奖。</div></div>';
+}
+
+function renderDetail(){
+  if(!selNum)return;
+  var n=selNum;
+  var r=null;for(var i=0;i<lastRows.length;i++){if(lastRows[i].n===n){r=lastRows[i];break;}}
+  if(!r)return;
+  var keys=PROPS_N[n];
+  var h='<div style="color:#feca57;font-size:15px;margin-bottom:8px;">号码 <b style="color:#fff;font-size:18px;">'+n+'</b> &nbsp;温度<span style="color:'+BCOLOR[r.bucket]+';"> '+BNAME[r.bucket]+'</span> &nbsp;综合分 <b style="color:#fff;">'+r.total.toFixed(1)+'</b>（冷热'+r.hotScore.toFixed(1)+' + 数论'+r.atlasScore.toFixed(1)+'）</div>';
+  h+='<table><thead><tr><th>热度Z</th><th>近W期</th><th>当前遗漏</th><th>近50期</th><th>属性数</th><th>稀有度</th></tr></thead><tbody>';
+  h+='<tr><td>'+(r.z>=0?'+':'')+r.z.toFixed(2)+'</td><td>'+r.cnt+'</td><td>'+r.miss+'期</td><td>'+r.r50+'/'+r.r50N+'</td><td>'+r.pc+'</td><td>'+r.rar.toFixed(2)+'</td></tr></tbody></table>';
+  h+='<div style="margin-top:8px;color:#8ec5ff;font-size:13px;">数论属性（'+keys.length+' 个）</div>';
+  if(!keys.length){h+='<div class="sub">该号无特殊属性</div>';}
+  else{
+    var byCat={};
+    for(var i=0;i<keys.length;i++){var p=PMAP[keys[i]];if(!byCat[p.cat])byCat[p.cat]=[];byCat[p.cat].push(p);}
+    var catOrder=['prime','power','poly','center','seq','theory'];
+    for(var ci=0;ci<catOrder.length;ci++){
+      var items=byCat[catOrder[ci]];if(!items||!items.length)continue;
+      h+='<div style="margin:4px 0;"><span style="display:inline-block;padding:1px 8px;border-radius:8px;color:#fff;font-size:11px;background:'+CATCOLOR[catOrder[ci]]+';">'+({prime:'质数系',power:'幂与方',poly:'多边形数',center:'中心形数',seq:'特殊序列',theory:'数论性质'})[catOrder[ci]]+'</span> ';
+      for(var i=0;i<items.length;i++){h+='<span style="color:#ddd;font-size:12px;margin-right:8px;">'+items[i].name+' <span style="color:#888;font-size:10px;">(1-80共'+PROP_GLOBAL[items[i].key]+'个)</span></span>';}
+      h+='</div>';
+    }
+  }
+  document.getElementById('detail').innerHTML=h;
+}
+
+function selectNum(n){
+  selNum=n;
+  recalc();
+}
+
+document.getElementById('btnRun').addEventListener('click',recalc);
+document.getElementById('selW').addEventListener('change',recalc);
+document.getElementById('selStrat').addEventListener('change',recalc);
+document.getElementById('selN').addEventListener('change',recalc);
+document.getElementById('rngW').addEventListener('input',function(){
+  var w=parseInt(this.value,10)/100;
+  document.getElementById('wval').textContent=Math.round(w*100)+'% / '+Math.round((1-w)*100)+'%';
+  // 滑块手动调整时切换为自定义均衡模式
+  if(document.getElementById('selStrat').value!=='balanced' && document.getElementById('selStrat').value!=='hot' && document.getElementById('selStrat').value!=='atlas'){
+    document.getElementById('selStrat').value='balanced';
+  }
+  recalc();
+});
+document.getElementById('scatter').addEventListener('click',function(e){var p=e.target.closest('.pt');if(!p)return;selectNum(parseInt(p.dataset.n,10));});
+document.getElementById('grid').addEventListener('click',function(e){var c=e.target.closest('.cell');if(!c)return;selectNum(parseInt(c.dataset.n,10));});
+document.getElementById('tblBody').addEventListener('click',function(e){var b=e.target.closest('.ball');if(!b)return;selectNum(parseInt(b.dataset.n,10));});
+document.getElementById('cards').addEventListener('click',function(e){var b=e.target.closest('.ball');if(!b)return;selectNum(parseInt(b.dataset.n,10));});
+
+recalc();
+</script>
+</body>
+</html>`;
+}
+
+/**
+ * 排三/3D/排五 素数分析
+ * 0-9 中素数 = {2,3,5,7}（4个），非素数 = {0,1,4,6,8,9}（6个），每位素数概率 0.4。
+ * 统计每期素数个数分布（实际 vs 理论二项分布）、各位素数频率、转移矩阵、走势、推荐。
+ * @param {Array<Object>} pl3 - 排列三历史（旧→新）
+ * @param {Array<Object>} fc3d - 福彩3D历史
+ * @param {Array<Object>} pl5 - 排列五历史
+ */
+function getPrimeAnalysisHtml(pl3, fc3d, pl5) {
+    const dataJson = JSON.stringify({
+        pl3: pl3.map(h => ({ p: h.period, n: h.num || [] })),
+        fc3d: fc3d.map(h => ({ p: h.period, n: h.num || [] })),
+        pl5: pl5.map(h => ({ p: h.period, n: h.num || [] }))
+    });
+    return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>排三/3D/排五 素数分析</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #1e1e1e; color: #ddd; font-family: "Segoe UI","Microsoft YaHei",sans-serif; font-size: 13px; padding: 16px; }
+h2 { color: #e8a87c; margin-bottom: 6px; font-size: 20px; }
+h3 { color: #8ec5ff; margin: 14px 0 8px; font-size: 15px; }
+.sub { color: #aaa; font-size: 12px; line-height: 1.7; margin-bottom: 10px; }
+.ctrl { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.ctrl label { color: #8ec5ff; font-size: 12px; }
+select { background: #2d2d30; color: #ddd; border: 1px solid #555; border-radius: 5px; padding: 4px 8px; font-size: 13px; }
+.panel { background: #252526; border: 1px solid #444; border-radius: 8px; padding: 14px; margin-bottom: 12px; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+th, td { border: 1px solid #444; padding: 5px 7px; text-align: center; font-size: 12px; }
+th { background: #2d2d30; color: #8ec5ff; }
+.ball { display: inline-block; min-width: 24px; height: 24px; line-height: 24px; border-radius: 50%; text-align: center; font-size: 11px; font-weight: 700; color: #fff; margin: 1px 2px; padding: 0 3px; }
+.ball.p { background: linear-gradient(135deg,#e74c3c,#c0392b); }
+.ball.np { background: linear-gradient(135deg,#7f8c8d,#95a5a6); }
+.stat { color: #feca57; font-size: 13px; margin: 8px 0; }
+.barwrap { display: inline-block; width: 120px; height: 14px; background: #1a1a1a; border-radius: 3px; overflow: hidden; vertical-align: middle; }
+.barfill { height: 100%; border-radius: 3px; }
+.barfill.act { background: linear-gradient(90deg,#3498db,#e74c3c); }
+.barfill.the { background: rgba(142,197,255,0.4); }
+.trend { display: flex; align-items: flex-end; gap: 3px; height: 90px; padding: 8px 4px; border-bottom: 1px solid #444; overflow-x: auto; }
+.tbar { flex: 0 0 22px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.tbar .bar { width: 14px; border-radius: 3px 3px 0 0; }
+.tbar .lab { font-size: 9px; color: #aaa; margin-top: 2px; }
+.cards { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0; }
+.card { background: #252526; border: 1px solid #444; border-radius: 8px; padding: 10px 14px; min-width: 150px; }
+.card .t { color: #8ec5ff; font-size: 12px; }
+.card .v { color: #feca57; font-size: 16px; font-weight: 700; margin-top: 4px; }
+.note { background: rgba(142,197,255,0.08); border: 1px solid rgba(142,197,255,0.25); border-radius: 8px; padding: 10px 14px; color: #aaa; font-size: 12px; line-height: 1.9; margin-top: 12px; }
+.note b { color: #8ec5ff; }
+.danger { color: #e74c3c; }
+</style>
+</head>
+<body>
+<h2>🔢 排三/3D/排五 素数分析</h2>
+<div class="sub">0-9 中 <b>素数 = {2,3,5,7}</b>（4个，红球）<b>非素数 = {0,1,4,6,8,9}</b>（6个，灰球）。每位素数概率 0.4。统计每期素数个数分布、对比理论二项分布、转移规律、走势，并推荐素数个数形态。</div>
+<div class="ctrl">
+    <label>彩种</label>
+    <select id="selType">
+        <option value="pl3">🎯 排列三（3位）</option>
+        <option value="fc3d">🎁 福彩3D（3位）</option>
+        <option value="pl5">🎰 排列五（5位）</option>
+    </select>
+    <label>统计期数</label>
+    <select id="selN">
+        <option value="100">近 100 期</option>
+        <option value="300" selected>近 300 期</option>
+        <option value="0">全部</option>
+    </select>
+</div>
+<div id="result"></div>
+<div class="note">
+    <b>理论二项分布：</b>若每位独立且素数概率 0.4，则 n 位中恰好 k 个素数的概率 = C(n,k)×0.4^k×0.6^(n-k)。<br>
+    · 排三(3位)：期望素数个数 = 3×0.4 = <b>1.2</b> 个；排五(5位)：期望 = 5×0.4 = <b>2.0</b> 个。<br>
+    · <b>组合数</b>：素数个数=k 的不同号码数 = C(n,k) × 4^k × 6^(n-k)（选k位放素数各4选1，其余位6选1）。<br>
+    <span class="danger">⚠️ 每位独立随机，素数分布仅是统计参考，对下期无预测效力。</span>
+</div>
+<script>
+var DATA = ${dataJson};
+var PRIMES = [2,3,5,7];
+var PRIMESET = {2:1,3:1,5:1,7:1};
+function isP(n){return n===2||n===3||n===5||n===7;}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function binom(n,k){if(k<0||k>n)return 0;var r=1;for(var i=0;i<k;i++)r=r*(n-i)/(i+1);return r;}
+function binomP(n,k,p){return binom(n,k)*Math.pow(p,k)*Math.pow(1-p,n-k);}
+function combCount(n,k){return binom(n,k)*Math.pow(4,k)*Math.pow(6,n-k);}
+var CFG = {
+    pl3:{digits:3,pos:['百','十','个'],name:'排列三'},
+    fc3d:{digits:3,pos:['百','十','个'],name:'福彩3D'},
+    pl5:{digits:5,pos:['万','千','百','十','个'],name:'排列五'}
+};
+function ballsHtml(arr){
+    var h='';
+    for(var i=0;i<arr.length;i++){h+='<span class="ball '+(isP(arr[i])?'p':'np')+'">'+arr[i]+'</span>';}
+    return h;
+}
+function recalc(){
+    var key=document.getElementById('selType').value;
+    var Nsel=parseInt(document.getElementById('selN').value,10);
+    var all=DATA[key]; var cfg=CFG[key];
+    var N = Nsel===0 ? all.length : Math.min(Nsel, all.length);
+    var rows = all.slice(all.length - N);
+    var d = cfg.digits;
+    // 每期素数个数
+    var pcount = rows.map(function(r){var n=r.n||[];var c=0;for(var i=0;i<n.length;i++)if(isP(n[i]))c++;return c;});
+    // 分布
+    var dist=[]; for(var k=0;k<=d;k++)dist[k]=0;
+    for(var i=0;i<pcount.length;i++)dist[pcount[i]]++;
+    // 各位素数频率
+    var posFreq=[]; for(var i=0;i<d;i++){var c=0;for(var r=0;r<rows.length;r++){var nm=rows[r].n||[];if(isP(nm[i]))c++;}posFreq.push(c);}
+    // 转移矩阵 trans[from][to]
+    var trans=[]; for(var a=0;a<=d;a++){trans[a]=[];for(var b=0;b<=d;b++)trans[a][b]=0;}
+    for(var i=0;i<pcount.length-1;i++){trans[pcount[i]][pcount[i+1]]++;}
+    // 走势（最近 min(40,N) 期）
+    var trN=Math.min(40,N); var trend=pcount.slice(-trN);
+    var lastK = pcount[pcount.length-1];
+    // 推荐
+    var kMode=0; for(var k=1;k<=d;k++)if(dist[k]>dist[kMode])kMode=k;
+    var kTheory=0; var tp=[]; for(var k=0;k<=d;k++){tp[k]=binomP(d,k,0.4);if(tp[k]>tp[kTheory])kTheory=k;}
+    var kTrans=0; var lastRowSum=0; for(var b=0;b<=d;b++)lastRowSum+=trans[lastK][b];
+    if(lastRowSum>0){for(var b=1;b<=d;b++)if(trans[lastK][b]>trans[lastK][kTrans])kTrans=b;}
+    else{kTrans=-1;}
+    var h='';
+    h+='<div class="stat">'+cfg.name+' · 窗口 '+N+' 期（共 '+all.length+' 期） · 最新期 '+esc(rows[rows.length-1].p)+' = '+ballsHtml(rows[rows.length-1].n||[])+' · 素数个数 '+lastK+' / '+d+'</div>';
+
+    // 推荐卡片
+    h+='<div class="cards">';
+    h+='<div class="card"><div class="t">📊 实际最频繁素数个数</div><div class="v">'+kMode+' 个</div><div style="font-size:11px;color:#aaa;">占 '+(dist[kMode]/N*100).toFixed(1)+'%</div></div>';
+    h+='<div class="card"><div class="t">🧮 理论最可能素数个数</div><div class="v">'+kTheory+' 个</div><div style="font-size:11px;color:#aaa;">概率 '+(tp[kTheory]*100).toFixed(1)+'%</div></div>';
+    if(kTrans>=0){h+='<div class="card"><div class="t">🔁 上期'+lastK+'个→下期最可能</div><div class="v">'+kTrans+' 个</div><div style="font-size:11px;color:#aaa;">转移占 '+(lastRowSum>0?(trans[lastK][kTrans]/lastRowSum*100).toFixed(1):0)+'%</div></div>';}
+    h+='</div>';
+
+    // 综合建议
+    var agree = (kMode===kTheory)&&(kTrans<0||kTrans===kTheory);
+    h+='<div class="panel"><h3>🎯 素数个数推荐</h3>';
+    h+='<div class="sub">实际最频 <b style="color:#feca57;">'+kMode+'</b> · 理论最可能 <b style="color:#feca57;">'+kTheory+'</b>'+(kTrans>=0?' · 转移推荐 <b style="color:#feca57;">'+kTrans+'</b>':'')+' · '+(agree?'<span style="color:#2ecc71;">三者一致，信号较强</span>':'<span style="color:#f39c12;">信号分化，建议参考分布表</span>')+'</div>';
+    var recK = agree?kTheory:(kMode===kTheory?kTheory:kTrans>=0?kTrans:kTheory);
+    h+='<div style="margin:6px 0;">推荐素数个数 = <b style="color:#feca57;font-size:16px;">'+recK+'</b> 个（共 '+d+' 位） · 该形态理论号码数 = '+combCount(d,recK).toLocaleString()+' 种 · 理论概率 '+(tp[recK]*100).toFixed(2)+'%</div>';
+    // 示例组合：前recK位素数 + 后面非素数（仅示例）
+    var ex=[]; for(var i=0;i<recK;i++)ex.push(PRIMES[i%4]); for(var i=0;i<d-recK;i++)ex.push([0,1,4,6,8,9][i%6]);
+    h+='<div style="margin:6px 0;">示例（素数个数='+recK+'，非唯一）：'+ballsHtml(ex)+'</div>';
+    h+='</div>';
+
+    // 分布表
+    h+='<div class="panel"><h3>📈 素数个数分布（实际 vs 理论二项分布）</h3>';
+    h+='<table><thead><tr><th>素数个数</th><th>实际期数</th><th>实际占比</th><th>分布条</th><th>理论概率</th><th>理论条</th><th>组合数</th></tr></thead><tbody>';
+    for(var k=0;k<=d;k++){
+        var actPct=dist[k]/N*100, thePct=tp[k]*100;
+        var actW=Math.round(actPct), theW=Math.round(thePct);
+        h+='<tr><td><b style="color:#feca57;">'+k+'</b> 个</td><td>'+dist[k]+'</td><td>'+actPct.toFixed(1)+'%</td><td><span class="barwrap"><span class="barfill act" style="width:'+actW+'%;"></span></span></td><td>'+thePct.toFixed(1)+'%</td><td><span class="barwrap"><span class="barfill the" style="width:'+theW+'%;"></span></span></td><td>'+combCount(d,k).toLocaleString()+'</td></tr>';
+    }
+    h+='</tbody></table>';
+    h+='<div class="sub">红条=实际占比，蓝条=理论二项概率。若两者接近说明符合随机假设；明显偏离可关注。</div></div>';
+
+    // 各位素数频率
+    h+='<div class="panel"><h3>🔢 各位素数出现频率</h3>';
+    h+='<table><thead><tr><th>位</th><th>素数次数</th><th>素数占比</th><th>条</th><th>理论(40%)</th><th>偏差</th></tr></thead><tbody>';
+    for(var i=0;i<d;i++){
+        var pct=posFreq[i]/N*100; var dev=pct-40;
+        h+='<tr><td>'+cfg.pos[i]+'</td><td>'+posFreq[i]+'</td><td>'+pct.toFixed(1)+'%</td><td><span class="barwrap"><span class="barfill act" style="width:'+Math.round(pct)+'%;"></span></span></td><td>40.0%</td><td style="'+(dev>=0?'color:#e74c3c;':'color:#3498db;')+';">'+(dev>=0?'+':'')+dev.toFixed(1)+'%</td></tr>';
+    }
+    h+='</tbody></table></div>';
+
+    // 转移矩阵
+    h+='<div class="panel"><h3>🔁 素数个数转移矩阵（本期 → 下期）</h3>';
+    h+='<div class="sub">单元格 = 本期素数个数为行时，下期素数个数为列的期数（占比%）。</div>';
+    h+='<table><thead><tr><th>本期\\下期</th>';
+    for(var b=0;b<=d;b++)h+='<th>'+b+'个</th>';
+    h+='</tr></thead><tbody>';
+    for(var a=0;a<=d;a++){
+        var rs=0; for(var b=0;b<=d;b++)rs+=trans[a][b];
+        h+='<tr><td><b>'+a+'个</b></td>';
+        for(var b=0;b<=d;b++){
+            var pct=rs>0?(trans[a][b]/rs*100).toFixed(1):'0.0';
+            var hl=(a===lastK&&b===kTrans)?' style="background:rgba(254,202,87,0.15);"':'';
+            h+='<td'+hl+'>'+trans[a][b]+'<br><span style="color:#aaa;font-size:10px;">'+pct+'%</span></td>';
+        }
+        h+='</tr>';
+    }
+    h+='</tbody></table>';
+    h+='<div class="sub">黄色高亮 = 上期('+lastK+'个)→下期最可能('+kTrans+'个)。</div></div>';
+
+    // 走势
+    h+='<div class="panel"><h3>📊 近 '+trN+' 期素数个数走势</h3>';
+    h+='<div class="trend">';
+    for(var i=0;i<trend.length;i++){
+        var c=trend[i]; var hh=Math.round(c/d*70);
+        var col = c===0?'#3498db':(c<=Math.floor(d*0.4)?'#2ecc71':(c<=Math.ceil(d*0.6)?'#f1c40f':'#e74c3c'));
+        h+='<div class="tbar"><div class="bar" style="height:'+hh+'px;background:'+col+';" title="'+esc(rows[rows.length-trN+i].p)+': '+c+'个素数"></div><div class="lab">'+c+'</div></div>';
+    }
+    h+='</div>';
+    h+='<div class="sub" style="margin-top:6px;">柱高=素数个数（0~'+d+'）。蓝=0个，绿=偏少，黄=中等，红=偏多。最新期在最右。</div></div>';
+
+    document.getElementById('result').innerHTML=h;
+}
+document.getElementById('selType').addEventListener('change',recalc);
+document.getElementById('selN').addEventListener('change',recalc);
+recalc();
+</script>
+</body>
+</html>`;
+}
+
+/**
+ * 欧拉算法推导（排三/3D/排五）
+ * 六大区块：生成函数法（精确）/ 欧拉-麦克劳林求和（逼近）/ 斯特林公式（逼近）
+ *           / 泊松逼近（欧拉-泊松）/ 欧拉五边形数定理（分拆数递推）/ 欧拉函数 φ(n)+欧拉定理（数论）
+ * 每位 0-9 均匀独立放回抽样，均值 4.5，方差 8.25。
+ */
+function getEulerDerivationHtml(pl3, fc3d, pl5, ssq, dlt, kl8) {
+    const dataJson = JSON.stringify({
+        pl3: pl3.map(h => ({ p: h.period, n: h.num || [] })),
+        fc3d: fc3d.map(h => ({ p: h.period, n: h.num || [] })),
+        pl5: pl5.map(h => ({ p: h.period, n: h.num || [] })),
+        ssq: ssq.map(h => ({ p: h.period, n: h.red || [] })),
+        ssqBlue: ssq.map(h => ({ p: h.period, n: h.blue || [] })),
+        dlt: dlt.map(h => ({ p: h.period, n: h.front || [] })),
+        dltBack: dlt.map(h => ({ p: h.period, n: h.back || [] })),
+        kl8: kl8.map(h => ({ p: h.period, n: h.num || [] }))
+    });
+    return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>欧拉算法推导</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #1e1e1e; color: #ddd; font-family: "Segoe UI","Microsoft YaHei",sans-serif; font-size: 13px; padding: 16px; }
+h2 { color: #e8a87c; margin-bottom: 6px; font-size: 20px; }
+h3 { color: #8ec5ff; margin: 14px 0 8px; font-size: 15px; }
+.sub { color: #aaa; font-size: 12px; line-height: 1.7; margin-bottom: 10px; }
+.sub b { color: #8ec5ff; }
+.ctrl { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.ctrl label { color: #8ec5ff; font-size: 12px; }
+select { background: #2d2d30; color: #ddd; border: 1px solid #555; border-radius: 5px; padding: 4px 8px; font-size: 13px; }
+.panel { background: #252526; border: 1px solid #444; border-radius: 8px; padding: 14px; margin-bottom: 12px; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+th, td { border: 1px solid #444; padding: 5px 7px; text-align: center; font-size: 12px; }
+th { background: #2d2d30; color: #8ec5ff; }
+td.r { text-align: right; font-family: Consolas,monospace; }
+.stat { color: #feca57; font-size: 13px; margin: 8px 0; }
+.barwrap { display: inline-block; width: 140px; height: 14px; background: #1a1a1a; border-radius: 3px; overflow: hidden; vertical-align: middle; }
+.barfill { height: 100%; border-radius: 3px; }
+.barfill.act { background: linear-gradient(90deg,#3498db,#e74c3c); }
+.barfill.the { background: rgba(142,197,255,0.4); }
+.cards { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0; }
+.card { background: #252526; border: 1px solid #444; border-radius: 8px; padding: 10px 14px; min-width: 150px; }
+.card .t { color: #8ec5ff; font-size: 12px; }
+.card .v { color: #feca57; font-size: 16px; font-weight: 700; margin-top: 4px; }
+.formula { background: rgba(232,168,124,0.08); border: 1px solid rgba(232,168,124,0.25); border-radius: 8px; padding: 10px 14px; color: #e8a87c; font-size: 13px; line-height: 2; margin: 8px 0; font-family: "Cambria Math","Times New Roman",serif; }
+.formula .small { color: #aaa; font-size: 11px; }
+.note { background: rgba(142,197,255,0.08); border: 1px solid rgba(142,197,255,0.25); border-radius: 8px; padding: 10px 14px; color: #aaa; font-size: 12px; line-height: 1.9; margin-top: 12px; }
+.note b { color: #8ec5ff; }
+.danger { color: #e74c3c; }
+.ok { color: #2ecc71; }
+.warn { color: #f1c40f; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; margin-left: 6px; }
+.tag.exact { background: rgba(46,204,113,0.18); color: #2ecc71; }
+.tag.appr { background: rgba(241,196,15,0.18); color: #f1c40f; }
+.numpool { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 10px; }
+.nball { width: 30px; height: 30px; line-height: 30px; text-align: center; border-radius: 50%; border: 1px solid #555; background: #2d2d30; color: #ddd; cursor: pointer; font-size: 12px; font-weight: 700; user-select: none; transition: transform .08s; }
+.nball:hover { border-color: #8ec5ff; }
+.nball.on { background: linear-gradient(135deg,#e74c3c,#c0392b); color: #fff; border-color: #e74c3c; transform: scale(1.08); }
+.nball.blue.on { background: linear-gradient(135deg,#3498db,#2980b9); border-color: #3498db; }
+.nball.green.on { background: linear-gradient(135deg,#27ae60,#229954); border-color: #27ae60; }
+.picksel { color: #feca57; font-weight: 700; }
+.copybtn { background: #4ec9b0; color: #1e1e1e; border: none; border-radius: 6px; padding: 8px 20px; font-size: 13px; font-weight: 700; cursor: pointer; margin: 10px 0; }
+.copybtn:hover { background: #3daa94; }
+.comboout { background: #252526; border: 1px solid #444; border-radius: 8px; padding: 12px 16px; margin-top: 10px; font-size: 14px; line-height: 2; }
+</style>
+</head>
+<body>
+<h2>🧮 欧拉算法推导 · 排三/3D/排五</h2>
+<div class="sub">排三/排五/3D 为<b>放回独立抽样</b>（每位 0-9）；双色球/大乐透/快乐8为<b>不放回组合抽样</b>。本工具用欧拉体系六大算法做<b>概率精确计算</b>与<b>逼近推导</b>，对比理论值与历史实际频率。<span class="danger">⚠️ 数学只能算概率/组合，对下期无预测效力，仅供统计参考。</span></div>
+<div class="ctrl">
+    <label>彩种</label>
+    <select id="selType">
+        <option value="pl3">🎯 排列三（3位）</option>
+        <option value="fc3d">🎁 福彩3D（3位）</option>
+        <option value="pl5">🎰 排列五（5位）</option>
+        <option value="ssq">🔴 双色球（6+1/33+16）</option>
+        <option value="dlt">🎲 大乐透（5+2/35+12）</option>
+        <option value="kl8">🎱 快乐8（20/80）</option>
+    </select>
+    <label>统计期数</label>
+    <select id="selN">
+        <option value="100">近 100 期</option>
+        <option value="300" selected>近 300 期</option>
+        <option value="0">全部</option>
+    </select>
+    <label>算法</label>
+    <select id="selAlgo">
+        <option value="genfunc">① 生成函数法（精确）</option>
+        <option value="emacl">② 欧拉-麦克劳林求和（逼近）</option>
+        <option value="stirling">③ 斯特林公式（逼近）</option>
+        <option value="poisson">④ 泊松逼近（欧拉-泊松）</option>
+        <option value="penta">⑤ 欧拉五边形数定理（分拆）</option>
+        <option value="phi">⑥ 欧拉函数 φ(n)+欧拉定理（数论）</option>
+        <option value="recommend">⑦ 综合号码推荐（欧拉约束筛选）</option>
+        <option value="combopick">⑧ 复式选号计算器（注数/金额/复制）</option>
+    </select>
+</div>
+<div id="result"></div>
+<div class="note">
+    <b>算法分类：</b><span class="tag exact">精确</span>生成函数法、五边形数定理 &nbsp; <span class="tag appr">逼近</span>欧拉-麦克劳林、斯特林、泊松 &nbsp; <span class="tag appr">数论</span>欧拉函数<br>
+    <b>每位理论：</b>均值 μ₁=4.5，方差 σ₁²=8.25。d 位和值：μ=4.5d，σ²=8.25d，σ=√(8.25d)。排三 μ=13.5 σ≈4.97；排五 μ=22.5 σ≈6.42。<br>
+    <span class="danger">⚠️ 独立同分布随机抽样，所有"理论对比"只反映采样波动，不构成预测。豹子/全奇等形态概率为组合定义，与历史无关。</span>
+</div>
+<script>
+var DATA = ${dataJson};
+var CFG = {
+    pl3:{digits:3,pos:['百','十','个'],name:'排列三'},
+    fc3d:{digits:3,pos:['百','十','个'],name:'福彩3D'},
+    pl5:{digits:5,pos:['万','千','百','十','个'],name:'排列五'}
+};
+// 大彩种（不放回组合抽样）配置
+var BIG = {
+    ssq:{min:1,max:33,pick:6,name:'双色球红区'},
+    ssqBlue:{min:1,max:16,pick:1,name:'双色球蓝区'},
+    dlt:{min:1,max:35,pick:5,name:'大乐透前区'},
+    dltBack:{min:1,max:12,pick:2,name:'大乐透后区'},
+    kl8:{min:1,max:80,pick:20,name:'快乐8'}
+};
+function isBigKey(key){return key==='ssq'||key==='ssqBlue'||key==='dlt'||key==='dltBack'||key==='kl8';}
+// 组合数 C(n,k) BigInt 精确
+function combBig(n,k){if(k<0||k>n)return 0n;k=Math.min(k,n-k);var r=1n;for(var i=0;i<k;i++){r=r*BigInt(n-i);r=r/BigInt(i+1);}return r;}
+function combStr(n,k){return combBig(n,k).toString();}
+function combLog(n,k){var s=0;for(var i=0;i<k;i++){s+=Math.log(n-i)-Math.log(i+1);}return s;} // ln C(n,k)
+function isPrimeBig(n){if(n<2)return false;for(var p=2;p*p<=n;p++){if(n%p===0)return false;}return true;}
+// 不放回生成函数 ∏(1+t·x^i) 取 t^pick 项：coef[s]=从 min..max 选 pick 个不同数、和值为 s 的组合数
+function genFuncCombo(min,max,pick){
+    var coef=[]; coef[0]=[]; coef[0][0]=1;
+    for(var v=min;v<=max;v++){
+        var kmax=Math.min(v-min,pick-1);
+        for(var k=kmax;k>=0;k--){
+            if(!coef[k])continue;
+            if(!coef[k+1])coef[k+1]=[];
+            var row=coef[k];
+            for(var s=row.length-1;s>=0;s--){
+                if(row[s]){coef[k+1][s+v]=(coef[k+1][s+v]||0)+row[s];}
+            }
+        }
+    }
+    return coef[pick]||[];
+}
+// 不放回和值：μ=pick*(min+max)/2，σ²=pick*(N-pick)*(N+1)/12（N=max-min+1，1..N 平移不变）
+function bigMu(b){return b.pick*(b.min+b.max)/2;}
+function bigVar(b){var N=b.max-b.min+1;return b.pick*(N-b.pick)*(N+1)/12;}
+function bigRowsOf(key,Nsel){var all=DATA[key];var N=Nsel===0?all.length:Math.min(Nsel,all.length);return {rows:all.slice(all.length-N),N:N,allLen:all.length};}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function gcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b){var t=a%b;a=b;b=t;}return a;}
+function binom(n,k){if(k<0||k>n)return 0;var r=1;for(var i=0;i<k;i++)r=r*(n-i)/(i+1);return r;}
+function factBig(n){var r=1n;for(var i=2n;i<=BigInt(n);i++)r*=i;return r;}
+// 生成函数 (1+x+...+x^9)^d 系数：coef[k] = 和值为 k 的注数
+function genFuncCoef(d){
+    var coef=[1];
+    for(var t=0;t<d;t++){
+        var len=coef.length+9; var nc=new Array(len).fill(0);
+        for(var i=0;i<coef.length;i++)for(var j=0;j<=9;j++)nc[i+j]+=coef[i];
+        coef=nc;
+    }
+    return coef;
+}
+// 欧拉函数 φ(n)
+function eulerPhi(n){if(n<1)return 0;var r=n;for(var p=2;p*p<=n;p++){if(n%p===0){while(n%p===0)n/=p;r=r/p*(p-1);}}if(n>1)r=r/n*(n-1);return r;}
+// 标准正态 pdf / cdf（Abramowitz-Stegun 7.1.26）
+function npdf(z){return Math.exp(-z*z/2)/Math.sqrt(2*Math.PI);}
+function ncdf(z){
+    if(z< -8)return 0; if(z>8)return 1;
+    var p=0.2316419,t=1/(1+p*Math.abs(z));
+    var b1=0.31938153,b2=-0.356563782,b3=1.781477937,b4=-1.821255978,b5=1.330274429;
+    var poly=t*(b1+t*(b2+t*(b3+t*(b4+t*b5))));
+    var cdf=1-npdf(Math.abs(z))*poly;
+    return z<0?1-cdf:cdf;
+}
+// 正态密度（原始尺度）及其一阶/三阶导，用于欧拉-麦克劳林
+function Pdf(x,mu,sig){var z=(x-mu)/sig;return Math.exp(-z*z/2)/(sig*Math.sqrt(2*Math.PI));}
+function d1Pdf(x,mu,sig){return -(x-mu)/(sig*sig)*Pdf(x,mu,sig);}
+function d3Pdf(x,mu,sig){var u=(x-mu)/sig;return u*(3-u*u)/(sig*sig*sig)*Pdf(x,mu,sig);}
+// 泊松/二项
+function poissP(k,lam){return Math.pow(lam,k)*Math.exp(-lam)/factSmall(k);}
+function factSmall(n){var r=1;for(var i=2;i<=n;i++)r*=i;return r;}
+function binomP(n,k,p){if(k<0||k>n)return 0;return binom(n,k)*Math.pow(p,k)*Math.pow(1-p,n-k);}
+function rowsOf(key,Nsel){
+    var all=DATA[key]; var N=Nsel===0?all.length:Math.min(Nsel,all.length);
+    return {rows:all.slice(all.length-N),N:N,allLen:all.length};
+}
+function sumDigits(arr){var s=0;for(var i=0;i<arr.length;i++)s+=arr[i];return s;}
+
+// ===== ① 生成函数法（精确）=====
+function renderGenFunc(cfg,Nsel){
+    var key=document.getElementById('selType').value; var ro=rowsOf(key,Nsel);
+    var d=cfg.digits; var coef=genFuncCoef(d); var total=Math.pow(10,d);
+    var maxSum=d*9;
+    // 历史和值频次
+    var freq=new Array(maxSum+1).fill(0);
+    for(var i=0;i<ro.rows.length;i++){var s=sumDigits(ro.rows[i].n||[]);if(s<=maxSum)freq[s]++;}
+    var h='';
+    h+='<div class="stat">'+cfg.name+' · 窗口 '+ro.N+' 期（共 '+ro.allLen+' 期） · 总注数 10<sup>'+d+'</sup>='+total+' · 和值范围 0~'+maxSum+'</div>';
+    h+='<div class="formula">F(x) = (1 + x + x<sup>2</sup> + ··· + x<sup>9</sup>)<sup>'+d+'</sup><br>展开后 x<sup>k</sup> 的系数 c[k] = 和值为 k 的<b>精确注数</b>；概率 p(k) = c[k] / 10<sup>'+d+'</sup><br><span class="small">这是精确解（多项式系数），非蒙特卡洛、非逼近。每位独立 0-9 等概率。</span></div>';
+    h+='<div class="cards">';
+    var modeK=0;for(var k=1;k<=maxSum;k++)if(coef[k]>coef[modeK])modeK=k;
+    h+='<div class="card"><div class="t">📊 理论众数（最可能和值）</div><div class="v">'+modeK+'</div><div style="font-size:11px;color:#aaa;">注数 '+coef[modeK]+' / '+total+' = '+(coef[modeK]/total*100).toFixed(2)+'%</div></div>';
+    var mu=d*4.5; h+='<div class="card"><div class="t">📐 理论均值 μ</div><div class="v">'+mu.toFixed(1)+'</div><div style="font-size:11px;color:#aaa;">= 4.5 × '+d+' 位</div></div>';
+    var sig=Math.sqrt(d*8.25); h+='<div class="card"><div class="t">📏 理论标准差 σ</div><div class="v">'+sig.toFixed(3)+'</div><div style="font-size:11px;color:#aaa;">= √(8.25 × '+d+') = √'+(d*8.25)+'</div></div>';
+    var actMu=0;for(var k=0;k<=maxSum;k++)actMu+=k*freq[k];actMu=ro.N?actMu/ro.N:0;
+    h+='<div class="card"><div class="t">🔥 实际均值（近'+ro.N+'期）</div><div class="v">'+actMu.toFixed(2)+'</div><div style="font-size:11px;color:#aaa;">偏差 '+((actMu-mu).toFixed(2))+'</div></div>';
+    h+='</div>';
+    h+='<div class="panel"><h3>和值分布表（精确注数 vs 实际频率）</h3>';
+    h+='<table><tr><th>和值 k</th><th>精确注数 c[k]</th><th>理论概率</th><th>理论累积</th><th>实际频次</th><th>实际频率</th><th>偏差</th></tr>';
+    for(var k=0;k<=maxSum;k++){
+        var pk=coef[k]/total, cum=0;for(var j=0;j<=k;j++)cum+=coef[j]/total;
+        var af=ro.N?freq[k]/ro.N:0, dev=af-pk;
+        h+='<tr><td>'+k+'</td><td class="r">'+coef[k]+'</td><td class="r">'+(pk*100).toFixed(3)+'%</td><td class="r">'+(cum*100).toFixed(2)+'%</td><td>'+freq[k]+'</td><td class="r">'+(af*100).toFixed(2)+'%</td><td class="'+(Math.abs(dev)>0.01?'warn':'ok')+'">'+(dev>=0?'+':'')+(dev*100).toFixed(2)+'%</td></tr>';
+    }
+    h+='</table></div>';
+    // 分布柱状对比
+    h+='<div class="panel"><h3>分布柱状对比（蓝=理论概率，红=实际频率）</h3><div style="display:flex;align-items:flex-end;gap:2px;height:120px;padding:8px 2px;border-bottom:1px solid #444;overflow-x:auto;">';
+    var maxP=0;for(var k=0;k<=maxSum;k++)maxP=Math.max(maxP,coef[k]/total);
+    for(var k=0;k<=maxSum;k++){
+        var pk=coef[k]/total, af=ro.N?freq[k]/ro.N:0;
+        var h1=pk/maxP*100, h2=af/maxP*100;
+        h+='<div style="flex:0 0 24px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;">';
+        h+='<div style="display:flex;gap:1px;align-items:flex-end;height:100%;">';
+        h+='<div style="width:9px;height:'+h1+'px;background:rgba(142,197,255,0.55);border-radius:2px 2px 0 0;" title="理论 '+pk.toFixed(4)+'"></div>';
+        h+='<div style="width:9px;height:'+h2+'px;background:linear-gradient(180deg,#e74c3c,#c0392b);border-radius:2px 2px 0 0;" title="实际 '+af.toFixed(4)+'"></div>';
+        h+='</div><div style="font-size:9px;color:#aaa;margin-top:2px;">'+k+'</div></div>';
+    }
+    h+='</div><div class="sub" style="margin-top:6px;">每列左蓝=理论，右红=实际。峰值为理论众数 '+modeK+'。</div></div>';
+    return h;
+}
+
+// ===== ② 欧拉-麦克劳林求和（逼近）=====
+function renderEmacl(cfg,Nsel){
+    var key=document.getElementById('selType').value; var d=cfg.digits;
+    var coef=genFuncCoef(d); var total=Math.pow(10,d); var maxSum=d*9;
+    var mu=d*4.5, sig=Math.sqrt(d*8.25);
+    var a=Math.max(0,Math.round(mu-sig)), b=Math.min(maxSum,Math.round(mu+sig));
+    // 精确累积 P(a<=X<=b)
+    var exact=0;for(var k=a;k<=b;k++)exact+=coef[k]/total;
+    // 纯积分逼近 ∫_a^b φ(x)dx = Φ((b-μ)/σ)-Φ((a-μ)/σ)
+    var integ=ncdf((b-mu)/sig)-ncdf((a-mu)/sig);
+    // 欧拉-麦克劳林 Σφ(k) ≈ ∫ + (φ(a)+φ(b))/2 + B2/2!(φ'(b)-φ'(a)) + B4/4!(φ'''(b)-φ'''(a))
+    var B2=1/6, B4=-1/30;
+    var phiA=Pdf(a,mu,sig), phiB=Pdf(b,mu,sig);
+    var em = integ + (phiA+phiB)/2 + (B2/2)*(d1Pdf(b,mu,sig)-d1Pdf(a,mu,sig)) + (B4/24)*(d3Pdf(b,mu,sig)-d3Pdf(a,mu,sig));
+    var errInt=integ-exact, errEm=em-exact;
+    var h='';
+    h+='<div class="stat">'+cfg.name+' · 演示区间 ['+a+', '+b+']（μ±σ 附近） · 连续逼近用正态密度 N('+mu.toFixed(1)+', '+sig.toFixed(3)+'²)</div>';
+    h+='<div class="formula">欧拉-麦克劳林求和公式（用积分+端点修正逼近离散求和）：<br>Σ<sub>k=a</sub><sup>b</sup> f(k) ≈ ∫<sub>a</sub><sup>b</sup>f(x)dx + [f(a)+f(b)]/2 + Σ<sub>m=1</sub><sup>p</sup> B<sub>2m</sub>/(2m)! · [f<sup>(2m-1)</sup>(b) − f<sup>(2m-1)</sup>(a)]<br><span class="small">B₂=1/6, B₄=−1/30 为伯努利数。这里 f(x)=正态密度 φ(x)，对和值分布做连续逼近；修正项把"积分"校准到"离散求和"。</span></div>';
+    h+='<div class="cards">';
+    h+='<div class="card"><div class="t">✅ 精确累积 P(['+a+','+b+'])</div><div class="v">'+(exact*100).toFixed(4)+'%</div><div style="font-size:11px;color:#aaa;">生成函数逐项求和（零误差）</div></div>';
+    h+='<div class="card"><div class="t">📐 纯积分逼近</div><div class="v">'+(integ*100).toFixed(4)+'%</div><div style="font-size:11px;color:'+(Math.abs(errInt)>0.005?'#e74c3c':'#2ecc71')+';">误差 '+(errInt*100).toFixed(3)+'%</div></div>';
+    h+='<div class="card"><div class="t">🎯 欧拉-麦克劳林(到B₄)</div><div class="v">'+(em*100).toFixed(4)+'%</div><div style="font-size:11px;color:'+(Math.abs(errEm)>0.001?'#f1c40f':'#2ecc71')+';">误差 '+(errEm*100).toFixed(3)+'%</div></div>';
+    var improve=Math.abs(errInt)-Math.abs(errEm);
+    h+='<div class="card"><div class="t">📉 修正后误差收敛</div><div class="v">'+(improve*100).toFixed(3)+'%</div><div style="font-size:11px;color:#aaa;">B₂+B₄ 项使绝对误差减小</div></div>';
+    h+='</div>';
+    h+='<div class="panel"><h3>逐项误差分解（区间端点的各阶修正贡献）</h3><table><tr><th>项</th><th>表达式</th><th>数值</th><th>占精确值</th></tr>';
+    h+='<tr><td>积分项</td><td>∫<sub>a</sub><sup>b</sup>φ(x)dx = Φ((b−μ)/σ)−Φ((a−μ)/σ)</td><td class="r">'+integ.toFixed(6)+'</td><td class="r">'+(integ/exact*100).toFixed(2)+'%</td></tr>';
+    h+='<tr><td>端点项</td><td>[φ(a)+φ(b)]/2</td><td class="r">'+((phiA+phiB)/2).toFixed(6)+'</td><td class="r">'+(((phiA+phiB)/2)/exact*100).toFixed(2)+'%</td></tr>';
+    var t2=(B2/2)*(d1Pdf(b,mu,sig)-d1Pdf(a,mu,sig));
+    h+='<tr><td>B₂ 一阶修正</td><td>(1/6)/2!·[φ′(b)−φ′(a)]</td><td class="r">'+t2.toFixed(6)+'</td><td class="r">'+(t2/exact*100).toFixed(2)+'%</td></tr>';
+    var t4=(B4/24)*(d3Pdf(b,mu,sig)-d3Pdf(a,mu,sig));
+    h+='<tr><td>B₄ 三阶修正</td><td>(−1/30)/4!·[φ‴(b)−φ‴(a)]</td><td class="r">'+t4.toFixed(6)+'</td><td class="r">'+(t4/exact*100).toFixed(2)+'%</td></tr>';
+    h+='<tr><th colspan="2">欧拉-麦克劳林合计</th><th class="r">'+em.toFixed(6)+'</th><th class="r">'+(em/exact*100).toFixed(2)+'%</th></tr>';
+    h+='</table></div>';
+    h+='<div class="note"><b>为何用正态密度做连续逼近？</b>和值是离散的，生成函数已给精确解；但演示欧拉-麦克劳林需连续 f(x)。中心极限定理下和值分布趋近正态 N(μ,σ²)，用其密度 φ(x) 做 f，即可看到：<b>纯积分有偏差，加上 B₂/B₄ 端点修正后误差骤降</b>——这正是欧拉-麦克劳林作为"逼近算法"的核心价值（把积分校准回离散求和）。<br><span class="danger">⚠️ 对排三/排五这种小尺度，生成函数精确解永远优于逼近；欧拉-麦克劳林的价值在大规模求和（无法枚举时）。</span></div>';
+    return h;
+}
+
+// ===== ③ 斯特林公式（逼近）=====
+function renderStirling(cfg,Nsel){
+    var h='';
+    h+='<div class="stat">'+cfg.name+' · 阶乘与组合数的精确 vs 斯特林逼近对比</div>';
+    h+='<div class="formula">斯特林公式（由欧拉-麦克劳林推导）：n! ≈ √(2πn)·(n/e)<sup>n</sup><br>取对数：ln(n!) ≈ n·ln(n) − n + ½·ln(2πn)<br><span class="small">用于大组合数 C(n,k) 的对数估算，避免大数溢出。相对误差随 n 增大而减小（O(1/n)）。</span></div>';
+    h+='<div class="panel"><h3>阶乘精确值（BigInt） vs 斯特林逼近</h3><table><tr><th>n</th><th>n! 精确</th><th>斯特林</th><th>相对误差</th></tr>';
+    for(var n=1;n<=20;n++){
+        var exact=factBig(n).toString();
+        var st=Math.sqrt(2*Math.PI*n)*Math.pow(n/Math.E,n);
+        // 相对误差用对数算，避免大数转 Number 精度损失
+        var lnExact=0;for(var i=2;i<=n;i++)lnExact+=Math.log(i);
+        var lnSt=n*Math.log(n)-n+0.5*Math.log(2*Math.PI*n);
+        var relErr=(Math.exp(lnSt)-Math.exp(lnExact))/Math.exp(lnExact);
+        var exactShow=n<=18?Number(factBig(n)).toLocaleString():exact.slice(0,8)+'...'+exact.slice(-4)+' ('+exact.length+'位)';
+        h+='<tr><td>'+n+'</td><td class="r" style="font-size:11px;">'+exactShow+'</td><td class="r">'+st.toExponential(4)+'</td><td class="'+(Math.abs(relErr)<0.01?'ok':'warn')+'">'+(relErr>=0?'+':'')+(relErr*100).toFixed(4)+'%</td></tr>';
+    }
+    h+='</table></div>';
+    // 组合数应用
+    h+='<div class="panel"><h3>组合数 C(n,k) 精确 vs 斯特林估算</h3>';
+    h+='<div class="sub">C(n,k)=n!/(k!(n-k)!)，斯特林：ln C ≈ n·ln n − k·ln k − (n−k)·ln(n−k) − ½·ln(2π·k(n−k)/n)</div>';
+    h+='<table><tr><th>n</th><th>k</th><th>C(n,k) 精确</th><th>斯特林估算</th><th>相对误差</th></tr>';
+    var cases=[[10,3],[10,5],[20,5],[20,10],[30,10],[50,10],[100,10]];
+    for(var c=0;c<cases.length;c++){
+        var n=cases[c][0],k=cases[c][1];
+        var exactC=binom(n,k);
+        var lnC=n*Math.log(n)-k*Math.log(k)-(n-k)*Math.log(n-k)-0.5*Math.log(2*Math.PI*k*(n-k)/n);
+        var stC=Math.exp(lnC);
+        var rel=(stC-exactC)/exactC;
+        h+='<tr><td>'+n+'</td><td>'+k+'</td><td class="r">'+exactC.toLocaleString()+'</td><td class="r">'+stC.toFixed(2)+'</td><td class="'+(Math.abs(rel)<0.02?'ok':'warn')+'">'+(rel>=0?'+':'')+(rel*100).toFixed(3)+'%</td></tr>';
+    }
+    h+='</table>';
+    h+='<div class="sub" style="margin-top:6px;"><b>对排三/排五的意义：</b>排五全空间仅 10<sup>5</sup>=10万注，精确枚举无压力；但若扩展到"多期联合概率""大区间组合统计"，斯特林可在不溢出前提下快速估算。误差随 n 增大而收敛。</div></div>';
+    return h;
+}
+
+// ===== ④ 泊松逼近（欧拉-泊松）=====
+function renderPoisson(cfg,Nsel){
+    var key=document.getElementById('selType').value; var ro=rowsOf(key,Nsel);
+    var d=cfg.digits; var total=Math.pow(10,d);
+    // 形态定义与概率（d=3 为主；d=5 类推）
+    var forms;
+    if(d===3){
+        forms=[
+            {name:'豹子号 AAA（三同）',p:10/total,desc:'000,111,...,999 共 10 注'},
+            {name:'全奇（三位皆奇）',p:125/total,desc:'每位 5 奇选 1，5³=125 注'},
+            {name:'全偶（三位皆偶）',p:125/total,desc:'每位 5 偶选 1（含0），5³=125 注'},
+            {name:'组三（两同+一异）',p:270/total,desc:'选同号10×异号9×排列3=270 注'},
+            {name:'顺子（三连号）',p:6/total,desc:'012,123,...,789 共 6 组 ×排列'}
+        ];
+    } else {
+        forms=[
+            {name:'全同 AAAAA（五同）',p:10/total,desc:'00000,...,99999 共 10 注'},
+            {name:'全奇（五位皆奇）',p:Math.pow(5,5)/total,desc:'5⁵=3125 注'},
+            {name:'全偶（五位皆偶）',p:Math.pow(5,5)/total,desc:'5⁵=3125 注'},
+            {name:'前三位豹子',p:100/Math.pow(10,3),desc:'前三位同号，与后位无关'},
+            {name:'五连顺',p:6/total,desc:'01234,12345,...,67890 等'}
+        ];
+    }
+    var N=ro.N;
+    var h='';
+    h+='<div class="stat">'+cfg.name+' · 窗口 '+N+' 期 · 用泊松逼近估算"罕见形态在 N 期内出现次数"分布</div>';
+    h+='<div class="formula">泊松逼近（欧拉-泊松）：当事件概率 p 小、试验次数 N 大、λ=Np 适中时：<br>P(X=k) = C(N,k)·p<sup>k</sup>(1−p)<sup>N−k</sup>  ≈  λ<sup>k</sup>·e<sup>−λ</sup> / k!，其中 λ = N·p<br><span class="small">左=二项精确，右=泊松逼近。p 越小、N 越大，逼近越准。豹子号 p=1/100，N=300 时 λ=3，泊松逼近很准。</span></div>';
+    for(var fi=0;fi<forms.length;fi++){
+        var f=forms[fi]; var lam=N*f.p;
+        h+='<div class="panel"><h3>'+f.name+' <span style="color:#aaa;font-size:11px;">('+f.desc+', p='+(f.p*100).toFixed(3)+'%, λ=Np='+lam.toFixed(3)+')</span></h3>';
+        // 实际出现次数
+        var actCnt=0;
+        for(var i=0;i<ro.rows.length;i++){
+            var nm=ro.rows[i].n||[];
+            if(d===3&&fi===0){if(nm[0]===nm[1]&&nm[1]===nm[2])actCnt++;}
+            else if(d===3&&fi===1){if((nm[0]%2)&&(nm[1]%2)&&(nm[2]%2))actCnt++;}
+            else if(d===3&&fi===2){if(!(nm[0]%2)&&!(nm[1]%2)&&!(nm[2]%2))actCnt++;}
+            else if(d===3&&fi===3){var s={};for(var x=0;x<3;x++)s[nm[x]]=(s[nm[x]]||0)+1;var kk=Object.keys(s);if(kk.length===2&&(s[kk[0]]===2||s[kk[1]]===2))actCnt++;}
+            else if(d===3&&fi===4){var arr=[nm[0],nm[1],nm[2]].sort();if(arr[1]===arr[0]+1&&arr[2]===arr[1]+1)actCnt++;}
+            else if(d===5&&fi===0){if(nm[0]===nm[1]&&nm[1]===nm[2]&&nm[2]===nm[3]&&nm[3]===nm[4])actCnt++;}
+            else if(d===5&&fi===1){if((nm[0]%2)&&(nm[1]%2)&&(nm[2]%2)&&(nm[3]%2)&&(nm[4]%2))actCnt++;}
+            else if(d===5&&fi===2){if(!(nm[0]%2)&&!(nm[1]%2)&&!(nm[2]%2)&&!(nm[3]%2)&&!(nm[4]%2))actCnt++;}
+            else if(d===5&&fi===3){if(nm[0]===nm[1]&&nm[1]===nm[2])actCnt++;}
+            else if(d===5&&fi===4){var a5=[nm[0],nm[1],nm[2],nm[3],nm[4]].sort();var ok=1;for(var x=1;x<5;x++)if(a5[x]!==a5[x-1]+1)ok=0;if(ok)actCnt++;}
+        }
+        h+='<div class="cards">';
+        h+='<div class="card"><div class="t">📊 实际出现次数</div><div class="v">'+actCnt+' / '+N+'</div><div style="font-size:11px;color:#aaa;">频率 '+(actCnt/N*100).toFixed(3)+'% vs 理论 '+(f.p*100).toFixed(3)+'%</div></div>';
+        h+='<div class="card"><div class="t">🎯 期望 λ=Np</div><div class="v">'+lam.toFixed(3)+'</div><div style="font-size:11px;color:#aaa;">偏差 '+(actCnt-lam).toFixed(2)+'</div></div>';
+        h+='</div>';
+        h+='<table><tr><th>k（出现次数）</th><th>二项精确 C(N,k)p<sup>k</sup>(1−p)<sup>N−k</sup></th><th>泊松逼近 λ<sup>k</sup>e<sup>−λ</sup>/k!</th><th>绝对误差</th></tr>';
+        var kmax=Math.max(3,Math.ceil(lam+3*Math.sqrt(lam+0.1)));
+        for(var k=0;k<=kmax;k++){
+            var bp=binomP(N,k,f.p), pp=poissP(k,lam);
+            h+='<tr><td>'+k+'</td><td class="r">'+(bp*100).toFixed(4)+'%</td><td class="r">'+(pp*100).toFixed(4)+'%</td><td class="'+(Math.abs(bp-pp)>0.005?'warn':'ok')+'">'+((bp-pp)*100).toFixed(4)+'%</td></tr>';
+        }
+        h+='</table></div>';
+    }
+    return h;
+}
+
+// ===== ⑤ 欧拉五边形数定理（分拆数递推）=====
+function renderPenta(cfg,Nsel){
+    var d=cfg.digits; var maxSum=d*9;
+    // 无限制分拆数 p(n) 递推（五边形数定理）
+    var p=[1]; // p[0]=1
+    for(var n=1;n<=maxSum;n++){
+        var s=0,k=1;
+        while(true){
+            var g1=k*(3*k-1)/2, g2=k*(3*k+1)/2;
+            if(g1>n&&g2>n)break;
+            var sign=(k%2===1)?1:-1;
+            if(g1<=n)s+=sign*p[n-g1];
+            if(g2<=n)s+=sign*p[n-g2];
+            k++;
+        }
+        p[n]=s;
+    }
+    // 受限分拆（恰好 d 部分，每部分 0-9）= 生成函数系数
+    var coef=genFuncCoef(d); var total=Math.pow(10,d);
+    var h='';
+    h+='<div class="stat">'+cfg.name+' · 和值最大 '+maxSum+' · 无限制分拆数 p(n) vs 排'+d+'受限组合数</div>';
+    h+='<div class="formula">欧拉五边形数定理（分拆数递推）：<br>p(n) = Σ<sub>k≥1</sub> (−1)<sup>k+1</sup> [ p(n − k(3k−1)/2) + p(n − k(3k+1)/2) ]<br>广义五边形数 g = 1, 2, 5, 7, 12, 15, 22, 26, ...（k=1,−1,2,−2,3,−3,...）<br><span class="small">p(n) = 把 n 拆成任意正整数之和的<b>方案数</b>（不分顺序）。这是生成函数 Π(1−x<sup>k</sup>)=Σ(−1)<sup>k</sup>x<sup>g</sup> 的对偶。</span></div>';
+    h+='<div class="panel"><h3>广义五边形数序列（递推用到的下标）</h3><div style="display:flex;gap:8px;flex-wrap:wrap;">';
+    for(var k=1;k<=6;k++){
+        var g1=k*(3*k-1)/2, g2=k*(3*k+1)/2;
+        h+='<span class="card" style="min-width:90px;"><div class="t">k='+k+' / −'+k+'</div><div class="v" style="font-size:14px;">'+g1+' / '+g2+'</div></span>';
+    }
+    h+='</div></div>';
+    h+='<div class="panel"><h3>分拆数对比表（n=0~'+maxSum+'）</h3>';
+    h+='<table><tr><th>n</th><th>p(n) 无限制分拆</th><th>排'+d+'受限组合 c[n]</th><th>受限概率</th><th>关系说明</th></tr>';
+    for(var n=0;n<=maxSum;n++){
+        var rel='—';
+        if(n<2)rel='基准';
+        else if(d===3){if(n<=9)rel='p(n)含任意段数；c[n]仅限3段≤9';else rel='p(n)允许段>9；c[n]受限更紧';}
+        else rel='排'+d+'：恰好'+d+'段、每段0-9';
+        h+='<tr><td>'+n+'</td><td class="r">'+(p[n]!==undefined?p[n]:'—')+'</td><td class="r">'+coef[n]+'</td><td class="r">'+(coef[n]/total*100).toFixed(3)+'%</td><td style="font-size:11px;color:#aaa;">'+rel+'</td></tr>';
+    }
+    h+='</table></div>';
+    h+='<div class="note"><b>两者关系：</b>p(n) 是"无限制分拆"（任意段数、每段无上限）；生成函数系数 c[n] 是"受限分拆"（恰好 '+d+' 段、每段 0-9，考虑位序）。<br>· 排三和值 s 的注数 c[s] 来自 (1+x+...+x<sup>9</sup>)<sup>3</sup>，与 p(s) 是不同的受限问题。<br>· 五边形数定理的价值：给 p(n) 一个 O(n<sup>1.5</sup>) 的递推（而非枚举所有拆法），是组合数学经典加速。<br><span class="danger">⚠️ 对排'+d+'这种小尺度，生成函数直接给精确解；五边形数定理更多是数论结构展示。</span></div>';
+    return h;
+}
+
+// ===== ⑥ 欧拉函数 φ(n)+欧拉定理（数论）=====
+function renderPhi(cfg,Nsel){
+    var key=document.getElementById('selType').value; var ro=rowsOf(key,Nsel);
+    var d=cfg.digits;
+    var h='';
+    h+='<div class="stat">'+cfg.name+' · 0-9 数字的欧拉函数 φ(n) 与欧拉定理验证</div>';
+    h+='<div class="formula">欧拉函数 φ(n) = 1~n 中与 n 互质的个数<br>欧拉定理：若 gcd(a,n)=1，则 a<sup>φ(n)</sup> ≡ 1 (mod n)<br><span class="small">φ(1)=1, φ(2)=1, φ(3)=2, φ(4)=2, φ(5)=4, φ(6)=2, φ(7)=6, φ(8)=4, φ(9)=6<br>素数 p 的 φ(p)=p−1；欧拉定理是费马小定理 a<sup>p−1</sup>≡1(mod p) 的推广。</span></div>';
+    h+='<div class="panel"><h3>0-9 的 φ(n) 表与数论特征</h3><table><tr><th>n</th><th>φ(n)</th><th>n−φ(n)</th><th>与n互质的数</th><th>是否素数</th><th>φ(n) vs n</th></tr>';
+    for(var n=1;n<=9;n++){
+        var phi=eulerPhi(n); var coprime=[];
+        for(var a=1;a<=n;a++)if(gcd(a,n)===1)coprime.push(a);
+        var isP=(n>1);for(var t=2;t*t<=n;t++)if(n%t===0)isP=false;
+        h+='<tr><td>'+n+'</td><td class="r">'+phi+'</td><td class="r">'+(n-phi)+'</td><td style="font-size:11px;">['+coprime.join(',')+']</td><td>'+(isP?'<span class="ok">是</span>':'否')+'</td><td class="r">'+(phi/n*100).toFixed(0)+'%</td></tr>';
+    }
+    h+='</table></div>';
+    // 欧拉定理验证
+    h+='<div class="panel"><h3>欧拉定理验证 a<sup>φ(n)</sup> mod n = 1（gcd(a,n)=1 时）</h3>';
+    h+='<table><tr><th>n</th><th>φ(n)</th><th>a</th><th>gcd(a,n)</th><th>a<sup>φ(n)</sup> mod n</th><th>验证</th></tr>';
+    for(var n=2;n<=9;n++){
+        var phi=eulerPhi(n);
+        for(var a=2;a<=9;a++){
+            if(gcd(a,n)!==1)continue;
+            // a^phi mod n
+            var r=1;for(var t=0;t<phi;t++)r=(r*a)%n;
+            h+='<tr><td>'+n+'</td><td>'+phi+'</td><td>'+a+'</td><td class="ok">1</td><td class="r">'+r+'</td><td class="'+(r===1?'ok':'danger')+'">'+(r===1?'✓ 成立':'✗ 异常')+'</td></tr>';
+        }
+    }
+    h+='</table></div>';
+    // 历史号码互质分析
+    h+='<div class="panel"><h3>历史号码互质结构（近 '+ro.N+' 期）</h3>';
+    var pairs=0, cop=0;
+    for(var i=0;i<ro.rows.length;i++){
+        var nm=ro.rows[i].n||[];
+        for(var x=0;x<nm.length;x++)for(var y=x+1;y<nm.length;y++){pairs++;if(gcd(nm[x],nm[y])===1)cop++;}
+    }
+    var theoryCop=0,pairsT=0;
+    for(var x=0;x<=9;x++)for(var y=0;y<=9;y++){if(x===y)continue;pairsT++;if(gcd(x,y)===1)theoryCop++;}
+    var tRate=theoryCop/pairsT, aRate=pairs?cop/pairs:0;
+    h+='<div class="cards">';
+    h+='<div class="card"><div class="t">🔢 统计位对数</div><div class="v">'+pairs+'</div><div style="font-size:11px;color:#aaa;">每期 C('+d+',2)='+binom(d,2)+' 对 × '+ro.N+' 期</div></div>';
+    h+='<div class="card"><div class="t">🤝 实际互质对</div><div class="v">'+cop+'</div><div style="font-size:11px;color:#aaa;">频率 '+(aRate*100).toFixed(2)+'%</div></div>';
+    h+='<div class="card"><div class="t">📐 理论互质率</div><div class="v">'+(tRate*100).toFixed(2)+'%</div><div style="font-size:11px;color:#aaa;">0-9 两两 45 对中 '+theoryCop+' 对互质</div></div>';
+    h+='<div class="card"><div class="t">📊 偏差</div><div class="v">'+((aRate-tRate)*100).toFixed(2)+'%</div><div style="font-size:11px;color:#aaa;">独立均匀抽样下应趋近理论</div></div>';
+    h+='</div>';
+    h+='<div class="sub" style="margin-top:6px;">0-9 两两组合（不含自对）共 '+(45)+' 对，互质 '+(theoryCop)+' 对（如 (1,2)(1,3)...(3,4)(5,7) 等），理论互质率 '+(tRate*100).toFixed(2)+'%。<b>欧拉函数刻画了"互质结构"的密度</b>，是数论基本工具。</div></div>';
+    h+='<div class="note"><b>欧拉函数/欧拉定理对彩票的实际意义：</b>有限。<br>· φ(n) 描述 0-9 数域的互质密度，是"数论特征分析"的一种；<br>· 欧拉定理 a<sup>φ(n)</sup>≡1(mod n) 只对<b>伪随机数生成器（PRNG）的周期分析</b>有意义——官方摇奖是物理随机，无周期可破；<br>· 这部分更多是<b>数论知识完整性展示</b>，与素数分析、数论图谱一脉相承，<span class="danger">不构成预测</span>。</div>';
+    return h;
+}
+
+// ===== ⑦ 综合号码推荐（Top10单注 + 推荐号码池复式）=====
+function renderRecommend(cfg,Nsel){
+    var key=document.getElementById('selType').value; var ro=rowsOf(key,Nsel);
+    var d=cfg.digits; var total=Math.pow(10,d);
+    var coef=genFuncCoef(d); var maxCoef=0; for(var k=0;k<=d*9;k++){if(coef[k]>maxCoef)maxCoef=coef[k];}
+    var posFreq=[]; for(var i=0;i<d;i++){posFreq[i]=new Array(10).fill(0);}
+    for(var r=0;r<ro.rows.length;r++){var nm=ro.rows[r].n||[];for(var i=0;i<d;i++){if(nm[i]!=null)posFreq[i][nm[i]]++;}}
+    for(var i=0;i<d;i++){for(var n=0;n<=9;n++){posFreq[i][n]=ro.N?posFreq[i][n]/ro.N:0;}}
+    var maxPosFreq=[]; for(var i=0;i<d;i++){var mx=0;for(var n=0;n<=9;n++){if(posFreq[i][n]>mx)mx=posFreq[i][n];}maxPosFreq[i]=mx||1;}
+    var expP=d*0.4;
+    var copT=0,pairT=0; for(var a=0;a<=9;a++){for(var b=0;b<=9;b++){if(a===b)continue;pairT++;if(gcd(a,b)===1)copT++;}}
+    var tRate=copT/pairT;
+    var G=[]; for(var a=0;a<=9;a++){G[a]=[];for(var b=0;b<=9;b++){G[a][b]=gcd(a,b);}}
+    var isPrimeArr=[0,0,1,1,0,1,0,1,0,0];
+    var modeK=0; for(var k=1;k<=d*9;k++){if(coef[k]>coef[modeK])modeK=k;}
+    var posL = d===5?['万','千','百','十','个']:['百','十','个'];
+    function formScore(arr){
+        if(d===3){var a=arr[0],b=arr[1],c=arr[2];if(a===b&&b===c)return 0;var s=[a,b,c].sort();if(s[2]===s[1]+1&&s[1]===s[0]+1)return 0.5;var dup=(a===b||b===c||a===c);if(dup)return 0.7;if(s[1]===s[0]+1||s[2]===s[1]+1)return 0.8;return 1.0;}
+        else{var cnt={};for(var i=0;i<5;i++){cnt[arr[i]]=(cnt[arr[i]]||0)+1;}var vals=[];for(var x in cnt){vals.push(cnt[x]);}vals.sort(function(x,y){return y-x;});if(vals[0]===5)return 0;if(vals[0]===4)return 0.3;if(vals[0]===3&&vals[1]===2)return 0.6;if(vals[0]===3)return 0.65;if(vals[0]===2&&vals[1]===2)return 0.8;if(vals[0]===2)return 0.85;return 0.9;}
+    }
+    function scoreCombo(arr){var s=0;for(var i=0;i<d;i++){s+=arr[i];}var sumScore=coef[s]/maxCoef;var pc=0;for(var i=0;i<d;i++){if(isPrimeArr[arr[i]])pc++;}var primeScore=1-Math.abs(pc-expP)/d;var fs=formScore(arr);var pairs=0,cop=0;for(var i=0;i<d;i++){for(var j=i+1;j<d;j++){pairs++;if(G[arr[i]][arr[j]]===1)cop++;}}var copRate=pairs?cop/pairs:tRate;var coprimeScore=tRate>0?(1-Math.abs(copRate-tRate)/tRate):1;var hotSum=0;for(var i=0;i<d;i++){hotSum+=posFreq[i][arr[i]]/maxPosFreq[i];}var hotScore=hotSum/d;var total=0.30*sumScore+0.15*primeScore+0.20*fs+0.10*coprimeScore+0.25*hotScore;return {total:total,sum:s,pc:pc,formScore:fs,copRate:copRate};}
+    var all=[]; var cur=new Array(d);
+    function rec(pos){if(pos===d){var sc=scoreCombo(cur);all.push({arr:cur.slice(),sc:sc});return;}for(var n=0;n<=9;n++){cur[pos]=n;rec(pos+1);}}
+    rec(0);
+    all.sort(function(a,b){return b.sc.total-a.sc.total;});
+    var top=all.slice(0,10);
+    function scoreN(i,n){return 0.6*(posFreq[i][n]/maxPosFreq[i])+0.4*(isPrimeArr[n]?1:0.6);}
+    var recN=3;
+    REC_POOL={};
+    var h='';
+    h+='<div class="stat">'+cfg.name+' · 窗口 '+ro.N+' 期 · 枚举全部 '+total.toLocaleString()+' 注 · 组合评分Top10单注 + 号码池复式</div>';
+    h+='<div class="formula">组合评分=0.30·和值密度(①)+0.15·素数贴合(⑥)+0.20·形态分(④)+0.10·互质贴合(⑥)+0.25·冷热<br><span class="small"><b>上半</b>=组合级评分 Top10 单注（完整一注）；<b>下半</b>=单号评分推荐池+复式选择。两者评分对象不同，结果不必一致。</span></div>';
+    h+='<div class="cards">';
+    h+='<div class="card"><div class="t">📊 枚举空间</div><div class="v">'+total.toLocaleString()+'</div></div>';
+    h+='<div class="card"><div class="t">🎯 众数和值</div><div class="v">'+modeK+'</div></div>';
+    h+='<div class="card"><div class="t">🔢 素数期望</div><div class="v">'+expP.toFixed(1)+'</div></div>';
+    h+='<div class="card"><div class="t">🤝 互质率</div><div class="v">'+(tRate*100).toFixed(1)+'%</div></div>';
+    h+='</div>';
+    TOP10_LIST=top;
+    h+="<div class='panel'><h3>🏆 组合评分 Top 10 单注（完整一注，按组合总分排序） <button class='copybtn' onclick='copyTop10()' style='float:right;padding:4px 12px;font-size:12px;'>📋 复制Top10</button></h3>";
+    for(var i=0;i<top.length;i++){var sc=top[i].sc;
+        h+="<div style='padding:6px 10px;border-bottom:1px solid #333;'><span style='color:#feca57;font-weight:700;'>#"+(i+1)+'</span> ';
+        for(var j=0;j<d;j++){var p=isPrimeArr[top[i].arr[j]];h+="<span style='display:inline-block;min-width:24px;height:24px;line-height:24px;border-radius:50%;text-align:center;font-weight:700;color:#fff;margin:0 2px;font-size:11px;background:linear-gradient(135deg,"+(p?'#e74c3c,#c0392b':'#7f8c8d,#95a5a6')+");'>"+top[i].arr[j]+'</span>';}
+        h+="<span style='color:#aaa;font-size:11px;'> 和值"+sc.sum+' · 素数'+sc.pc+'/'+d+' · 形态'+sc.formScore.toFixed(2)+' · 互质'+(sc.copRate*100).toFixed(0)+'% · 总分<b style="color:#feca57;">'+(sc.total*100).toFixed(2)+'</b></span></div>';
+    }
+    h+='</div>';
+    h+='<div class="panel"><h3>🎯 推荐号码池（单号评分，默认勾选可复式）</h3>';
+    for(var i=0;i<d;i++){
+        var pool=[]; for(var n=0;n<=9;n++)pool.push({n:n,s:scoreN(i,n)});
+        pool.sort(function(a,b){return b.s-a.s;});
+        var rec2=[]; for(var j=0;j<Math.min(recN,pool.length);j++)rec2.push(pool[j].n);
+        REC_POOL[key+'_p'+i]=rec2.slice();
+        h+='<h3>'+posL[i]+'位（评分降序，推荐'+recN+'个黄框，已选 <span class="picksel" id="'+key+'_cnt'+i+'">0</span>）</h3><div class="numpool">';
+        for(var j=0;j<pool.length;j++){var n=pool[j].n;var isRec=rec2.indexOf(n)>=0;
+            h+="<div class='nball' data-reg='"+key+'_p'+i+"' data-num='"+n+"' onclick='onBallClick(this)'"+(isRec?" style='outline:2px solid #feca57;'":"")+">"+n+'</div>';}
+        h+='</div>';
+    }
+    h+="<div class='comboout'><div id='combo_result' style='font-size:14px;line-height:2;'>计算中...</div><button class='copybtn' onclick='copyCombo()'>📋 一键复制复式</button></div>";
+    h+='<div class="note"><b>说明：</b>上半 Top10 为<b>组合级评分</b>（完整一注排序）；下半号码池为<b>单号评分</b>（可勾选做复式）。两者评分对象不同，结果不必一致。<span class="danger">⚠️ 非预测，理性参考。</span></div>';
+    return h;
+}
+
+// ===== 大彩种（不放回组合）算法区块 =====
+// ① 生成函数法（不放回，精确）
+function renderBigGenFunc(key,Nsel){
+    var b=BIG[key]; var ro=bigRowsOf(key,Nsel);
+    var coef=genFuncCombo(b.min,b.max,b.pick);
+    var N=b.max-b.min+1; var totalStr=combStr(N,b.pick); var totalLog=combLog(N,b.pick);
+    var sMin=b.pick*b.min, sMax=b.pick*b.max;
+    var modeK=sMin; for(var s=sMin+1;s<=sMax;s++){if((coef[s]||0)>(coef[modeK]||0))modeK=s;}
+    var mu=bigMu(b), sig=Math.sqrt(bigVar(b));
+    var freq={}; for(var i=0;i<ro.rows.length;i++){var s=0;var nm=ro.rows[i].n||[];for(var j=0;j<nm.length;j++)s+=nm[j];freq[s]=(freq[s]||0)+1;}
+    var actMu=0; for(var s in freq)actMu+=+s*freq[s]; actMu=ro.N?actMu/ro.N:0;
+    var h='';
+    h+='<div class="stat">'+b.name+' · 窗口 '+ro.N+' 期（共 '+ro.allLen+' 期） · 总组合数 C('+N+','+b.pick+')='+totalStr+' · 和值 '+sMin+'~'+sMax+'</div>';
+    h+='<div class="formula">不放回生成函数：F(x,t)=∏<sub>i='+b.min+'</sub><sup>'+b.max+'</sup>(1 + t·x<sup>i</sup>)<br>取 t<sup>'+b.pick+'</sup> 项的 x<sup>s</sup> 系数 c[s] = 从 '+b.min+'~'+b.max+' 选 '+b.pick+' 个<b>不同</b>数、和值为 s 的<b>精确组合数</b><br><span class="small">不放回抽样（与排三放回不同）；Σc[s]=C('+N+','+b.pick+')。'+b.name+'全空间 '+totalStr+' 注。</span></div>';
+    h+='<div class="cards">';
+    h+='<div class="card"><div class="t">📊 理论众数和值</div><div class="v">'+modeK+'</div><div style="font-size:11px;color:#aaa;">组合数 '+(coef[modeK]||0).toLocaleString()+'</div></div>';
+    h+='<div class="card"><div class="t">📐 理论均值 μ</div><div class="v">'+mu.toFixed(1)+'</div><div style="font-size:11px;color:#aaa;">='+b.pick+'×'+((b.min+b.max)/2).toFixed(1)+'</div></div>';
+    h+='<div class="card"><div class="t">📏 理论标准差 σ</div><div class="v">'+sig.toFixed(3)+'</div><div style="font-size:11px;color:#aaa;">=√'+bigVar(b).toFixed(2)+'</div></div>';
+    h+='<div class="card"><div class="t">🔥 实际均值（近'+ro.N+'期）</div><div class="v">'+actMu.toFixed(2)+'</div><div style="font-size:11px;color:#aaa;">偏差 '+(actMu-mu).toFixed(2)+'</div></div>';
+    h+='</div>';
+    if(key==='kl8'){
+        h+='<div class="panel"><h3>和值分布（按 50 区间聚合，蓝=理论概率，红=实际频率）</h3><div style="display:flex;align-items:flex-end;gap:2px;height:140px;padding:8px 2px;border-bottom:1px solid #444;overflow-x:auto;">';
+        var step=50,maxP=0;
+        for(var lo=sMin;lo<=sMax;lo+=step){var hi=Math.min(sMax,lo+step-1);var pp=0;for(var s=lo;s<=hi;s++)pp+=(coef[s]||0);pp=pp/Math.exp(totalLog);if(pp>maxP)maxP=pp;}
+        for(var lo=sMin;lo<=sMax;lo+=step){
+            var hi=Math.min(sMax,lo+step-1);var pp=0;for(var s=lo;s<=hi;s++)pp+=(coef[s]||0);pp=pp/Math.exp(totalLog);
+            var af=0;for(var s=lo;s<=hi;s++)af+=(freq[s]||0);af=ro.N?af/ro.N:0;
+            var h1=pp/maxP*100,h2=af/maxP*100;
+            h+="<div style='flex:0 0 28px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;'><div style='display:flex;gap:1px;align-items:flex-end;height:100%;'><div style='width:10px;height:"+h1+"px;background:rgba(142,197,255,0.55);border-radius:2px 2px 0 0;' title='理论 "+pp.toFixed(4)+"'></div><div style='width:10px;height:"+h2+"px;background:linear-gradient(180deg,#e74c3c,#c0392b);border-radius:2px 2px 0 0;' title='实际 "+af.toFixed(4)+"'></div></div><div style='font-size:8px;color:#aaa;margin-top:2px;'>"+lo+'</div></div>';
+        }
+        h+='</div><div class="sub" style="margin-top:6px;">每柱左蓝=理论，右红=实际。横轴=和值区间起点（快乐8和值210~1410共1201档，按50聚合）。</div></div>';
+    } else {
+        h+='<div class="panel"><h3>和值分布表（精确组合数 vs 实际频率）</h3><table><tr><th>和值s</th><th>精确组合数c[s]</th><th>理论概率</th><th>理论累积</th><th>实际频次</th><th>实际频率</th><th>偏差</th></tr>';
+        var cum=0;
+        for(var s=sMin;s<=sMax;s++){var c=coef[s]||0;var pk=c/Math.exp(totalLog);cum+=pk;var af=ro.N?(freq[s]||0)/ro.N:0;var dev=af-pk;
+            h+='<tr><td>'+s+'</td><td class="r">'+c.toLocaleString()+'</td><td class="r">'+(pk*100).toFixed(4)+'%</td><td class="r">'+(cum*100).toFixed(2)+'%</td><td>'+(freq[s]||0)+'</td><td class="r">'+(af*100).toFixed(2)+'%</td><td class="'+(Math.abs(dev)>0.005?'warn':'ok')+'">'+(dev>=0?'+':'')+(dev*100).toFixed(2)+'%</td></tr>';}
+        h+='</table></div>';
+    }
+    return h;
+}
+// ② 欧拉-麦克劳林（逼近，不放回和值方差）
+function renderBigEmacl(key,Nsel){
+    var b=BIG[key]; var coef=genFuncCombo(b.min,b.max,b.pick); var N=b.max-b.min+1; var totalLog=combLog(N,b.pick);
+    var sMin=b.pick*b.min, sMax=b.pick*b.max;
+    var mu=bigMu(b), sig=Math.sqrt(bigVar(b));
+    var a=Math.max(sMin,Math.round(mu-sig)), bb=Math.min(sMax,Math.round(mu+sig));
+    var exact=0; for(var s=a;s<=bb;s++)exact+=(coef[s]||0); exact=exact/Math.exp(totalLog);
+    var integ=ncdf((bb-mu)/sig)-ncdf((a-mu)/sig);
+    var B2=1/6,B4=-1/30,phiA=Pdf(a,mu,sig),phiB=Pdf(bb,mu,sig);
+    var em=integ+(phiA+phiB)/2+(B2/2)*(d1Pdf(bb,mu,sig)-d1Pdf(a,mu,sig))+(B4/24)*(d3Pdf(bb,mu,sig)-d3Pdf(a,mu,sig));
+    var errInt=integ-exact, errEm=em-exact;
+    var h='';
+    h+='<div class="stat">'+b.name+' · 演示区间 ['+a+', '+bb+']（μ±σ） · 连续逼近 N('+mu.toFixed(1)+', '+sig.toFixed(3)+'²)</div>';
+    h+='<div class="formula">欧拉-麦克劳林：Σf(k) ≈ ∫f dx + [f(a)+f(b)]/2 + B₂/2!·[f′(b)−f′(a)] + B₄/4!·[f‴(b)−f‴(a)]<br><span class="small">f(x)=正态密度（中心极限定理逼近不放回和值）。σ²=pick·(N−pick)·(N+1)/12（不放回比放回更小）。</span></div>';
+    h+='<div class="cards">';
+    h+='<div class="card"><div class="t">✅ 精确累积 P(['+a+','+bb+'])</div><div class="v">'+(exact*100).toFixed(4)+'%</div><div style="font-size:11px;color:#aaa;">生成函数逐项求和</div></div>';
+    h+='<div class="card"><div class="t">📐 纯积分逼近</div><div class="v">'+(integ*100).toFixed(4)+'%</div><div style="font-size:11px;color:'+(Math.abs(errInt)>0.005?'#e74c3c':'#2ecc71')+';">误差 '+(errInt*100).toFixed(3)+'%</div></div>';
+    h+='<div class="card"><div class="t">🎯 欧拉-麦克劳林(到B₄)</div><div class="v">'+(em*100).toFixed(4)+'%</div><div style="font-size:11px;color:'+(Math.abs(errEm)>0.001?'#f1c40f':'#2ecc71')+';">误差 '+(errEm*100).toFixed(3)+'%</div></div>';
+    h+='<div class="card"><div class="t">📉 修正收敛</div><div class="v">'+((Math.abs(errInt)-Math.abs(errEm))*100).toFixed(3)+'%</div><div style="font-size:11px;color:#aaa;">绝对误差减小</div></div>';
+    h+='</div>';
+    h+='<div class="note"><b>不放回和值方差：</b>σ²=pick·(N−pick)·(N+1)/12，N=max−min+1。比放回（排三 σ²=8.25d）更小，因不放回降低波动。<br><span class="danger">⚠️ pick 大时正态逼近好；pick 小（如大乐透5）逼近略粗，欧拉-麦克劳林修正价值更明显。</span></div>';
+    return h;
+}
+// ③ 斯特林（逼近，巨组合数估算）
+function renderBigStirling(key,Nsel){
+    var b=BIG[key]; var N=b.max-b.min+1;
+    var exactStr=combStr(N,b.pick); var lnC=combLog(N,b.pick); var stExp=Math.exp(lnC);
+    var h='';
+    h+='<div class="stat">'+b.name+' · C('+N+','+b.pick+') 巨数估算 · 阶乘斯特林逼近</div>';
+    h+='<div class="formula">斯特林：n! ≈ √(2πn)·(n/e)<sup>n</sup>；ln C(n,k) ≈ n·ln n − k·ln k − (n−k)·ln(n−k) − ½·ln(2π·k(n−k)/n)<br><span class="small">'+b.name+'全空间 C('+N+','+b.pick+') 是巨数，BigInt 精确 vs 斯特林对数估算。</span></div>';
+    h+='<div class="cards">';
+    h+='<div class="card"><div class="t">🔢 C('+N+','+b.pick+') 精确</div><div class="v" style="font-size:12px;word-break:break-all;">'+exactStr+'</div><div style="font-size:11px;color:#aaa;">'+exactStr.length+' 位十进制</div></div>';
+    h+='<div class="card"><div class="t">📐 斯特林估算</div><div class="v" style="font-size:13px;">'+stExp.toExponential(4)+'</div><div style="font-size:11px;color:#aaa;">= exp('+lnC.toFixed(4)+')</div></div>';
+    h+='<div class="card"><div class="t">📊 位数</div><div class="v">'+exactStr.length+'</div><div style="font-size:11px;color:#aaa;">斯特林位 '+Math.floor(lnC/Math.log(10)+1)+'</div></div>';
+    h+='</div>';
+    h+='<div class="panel"><h3>阶乘精确(BigInt) vs 斯特林</h3><table><tr><th>n</th><th>n! 精确</th><th>斯特林</th><th>相对误差</th></tr>';
+    for(var n=1;n<=20;n++){var ex=factBig(n).toString();var st=Math.sqrt(2*Math.PI*n)*Math.pow(n/Math.E,n);var lnE=0;for(var i=2;i<=n;i++)lnE+=Math.log(i);var lnS=n*Math.log(n)-n+0.5*Math.log(2*Math.PI*n);var rel=(Math.exp(lnS)-Math.exp(lnE))/Math.exp(lnE);var show=n<=18?Number(factBig(n)).toLocaleString():ex.slice(0,6)+'...'+ex.slice(-3);
+        h+='<tr><td>'+n+'</td><td class="r" style="font-size:11px;">'+show+'</td><td class="r">'+st.toExponential(3)+'</td><td class="'+(Math.abs(rel)<0.01?'ok':'warn')+'">'+(rel>=0?'+':'')+(rel*100).toFixed(3)+'%</td></tr>';}
+    h+='</table></div>';
+    h+='<div class="note"><b>对'+b.name+'的意义：</b>全空间 C('+N+','+b.pick+')='+exactStr+'（'+exactStr.length+'位），远超 Number 精度（2<sup>53</sup>≈9e15）。斯特林在对数空间估算避免溢出，是巨组合数标准逼近工具。</div>';
+    return h;
+}
+// ④ 泊松逼近（罕见形态）
+function renderBigPoisson(key,Nsel){
+    var b=BIG[key]; var ro=bigRowsOf(key,Nsel); var N=b.max-b.min+1; var totalLog=combLog(N,b.pick);
+    var oddCnt=0; for(var v=b.min;v<=b.max;v++)if(v%2===1)oddCnt++; var evenCnt=N-oddCnt;
+    var forms=[];
+    if(b.pick<=oddCnt)forms.push({name:'全奇',p:Math.exp(combLog(oddCnt,b.pick)-totalLog),desc:'C('+oddCnt+','+b.pick+')/C('+N+','+b.pick+')'});
+    if(b.pick<=evenCnt)forms.push({name:'全偶',p:Math.exp(combLog(evenCnt,b.pick)-totalLog),desc:'C('+evenCnt+','+b.pick+')/C('+N+','+b.pick+')'});
+    forms.push({name:b.pick+'连号（最大连）',p:(N-b.pick+1)/Math.exp(totalLog),desc:'(N-pick+1)/C(N,pick)'});
+    var NN=ro.N;
+    function formMatch(nm,fi){var arr=nm.slice().sort(function(x,y){return x-y;});if(fi===0){for(var i=0;i<arr.length;i++)if(arr[i]%2===0)return false;return true;}if(fi===1){for(var i=0;i<arr.length;i++)if(arr[i]%2===1)return false;return true;}if(fi===2){for(var i=0;i<=arr.length-b.pick;i++){var ok=1;for(var j=1;j<b.pick;j++)if(arr[i+j]!==arr[i]+j){ok=0;break;}if(ok)return true;}return false;}return false;}
+    var h='';
+    h+='<div class="stat">'+b.name+' · 窗口 '+NN+' 期 · 罕见形态 N 期内出现次数：二项精确 vs 泊松逼近</div>';
+    h+='<div class="formula">泊松：P(X=k)=C(N,k)p<sup>k</sup>(1−p)<sup>N−k</sup> ≈ λ<sup>k</sup>e<sup>−λ</sup>/k!，λ=Np<br><span class="small">不放回形态概率 p 用组合数比（全奇=C(奇数个数,pick)/C(N,pick)）。</span></div>';
+    for(var fi=0;fi<forms.length;fi++){
+        var f=forms[fi],p=f.p,lam=NN*p,actCnt=0;
+        for(var i=0;i<ro.rows.length;i++)if(formMatch(ro.rows[i].n||[],fi))actCnt++;
+        h+='<div class="panel"><h3>'+f.name+' <span style="color:#aaa;font-size:11px;">('+f.desc+', p='+(p*100).toFixed(4)+'%, λ='+lam.toFixed(3)+')</span></h3>';
+        h+='<div class="cards"><div class="card"><div class="t">📊 实际出现</div><div class="v">'+actCnt+'/'+NN+'</div><div style="font-size:11px;color:#aaa;">频率 '+(actCnt/NN*100).toFixed(3)+'% vs 理论 '+(p*100).toFixed(4)+'%</div></div><div class="card"><div class="t">🎯 期望λ</div><div class="v">'+lam.toFixed(3)+'</div><div style="font-size:11px;color:#aaa;">偏差 '+(actCnt-lam).toFixed(2)+'</div></div></div>';
+        h+='<table><tr><th>k</th><th>二项精确</th><th>泊松逼近</th><th>绝对误差</th></tr>';
+        var kmax=Math.max(3,Math.ceil(lam+3*Math.sqrt(lam+0.1)));
+        for(var k=0;k<=kmax;k++){var bp=binomP(NN,k,p),pp=poissP(k,lam);h+='<tr><td>'+k+'</td><td class="r">'+(bp*100).toFixed(4)+'%</td><td class="r">'+(pp*100).toFixed(4)+'%</td><td class="'+(Math.abs(bp-pp)>0.005?'warn':'ok')+'">'+((bp-pp)*100).toFixed(4)+'%</td></tr>';}
+        h+='</table></div>';
+    }
+    return h;
+}
+// ⑤ 五边形数定理（分拆）
+function renderBigPenta(key,Nsel){
+    var b=BIG[key]; var sMin=b.pick*b.min, sMax=b.pick*b.max; var coef=genFuncCombo(b.min,b.max,b.pick);
+    var lim=Math.min(sMax,300); var p=[1];
+    for(var n=1;n<=lim;n++){var s=0,k=1;while(true){var g1=k*(3*k-1)/2,g2=k*(3*k+1)/2;if(g1>n&&g2>n)break;var sign=(k%2===1)?1:-1;if(g1<=n)s+=sign*p[n-g1];if(g2<=n)s+=sign*p[n-g2];k++;}p[n]=s;}
+    var N=b.max-b.min+1; var totalLog=combLog(N,b.pick);
+    var h='';
+    h+='<div class="stat">'+b.name+' · 和值 '+sMin+'~'+sMax+' · 无限制分拆 p(n) vs 不放回受限组合数</div>';
+    h+='<div class="formula">五边形数定理：p(n)=Σ(−1)<sup>k+1</sup>[p(n−k(3k−1)/2)+p(n−k(3k+1)/2)]<br>受限=∏(1+t·x<sup>i</sup>) t<sup>'+b.pick+'</sup> 项（恰好 '+b.pick+' 个不同数 ∈['+b.min+','+b.max+']）<br><span class="small">p(n) 递推到 n='+lim+'（更大时 Number 溢出，p(300)≈9.25e17）；'+b.name+'和值精确分布用①生成函数。</span></div>';
+    if(key==='kl8'){
+        h+='<div class="panel"><h3>分拆数对比（每 100 和值取一档）</h3><table><tr><th>n</th><th>p(n) 无限制</th><th>受限组合c[n]</th></tr>';
+        for(var n=sMin;n<=sMax;n+=100){h+='<tr><td>'+n+'</td><td class="r">'+(p[n]!==undefined?p[n]:'(溢出)')+'</td><td class="r">'+(coef[n]||0).toLocaleString()+'</td></tr>';}
+        h+='</table></div>';
+    } else {
+        h+='<div class="panel"><h3>分拆数对比表</h3><table><tr><th>n</th><th>p(n)</th><th>受限c[n]</th><th>受限概率</th></tr>';
+        for(var n=sMin;n<=sMax;n++){h+='<tr><td>'+n+'</td><td class="r">'+(p[n]!==undefined?p[n]:'—')+'</td><td class="r">'+(coef[n]||0).toLocaleString()+'</td><td class="r">'+((coef[n]||0)/Math.exp(totalLog)*100).toFixed(4)+'%</td></tr>';}
+        h+='</table></div>';
+    }
+    h+='<div class="note"><b>关系：</b>p(n) 允许任意段数无上限；受限组合要求恰好 '+b.pick+' 个不同数。两者由生成函数统一。<br>对 '+b.name+'，和值精确分布用不放回生成函数直接得（见①）；五边形数定理展示分拆数论结构。</div>';
+    return h;
+}
+// ⑥ 欧拉函数 φ(n)+欧拉定理（数论）
+function renderBigPhi(key,Nsel){
+    var b=BIG[key]; var ro=bigRowsOf(key,Nsel);
+    var primes=[]; for(var n=b.min;n<=b.max;n++)if(isPrimeBig(n))primes.push(n);
+    var N=b.max-b.min+1; var primeRate=primes.length/N; var expP=b.pick*primeRate;
+    var pcArr=[]; for(var i=0;i<ro.rows.length;i++){var nm=ro.rows[i].n||[];var c=0;for(var j=0;j<nm.length;j++)if(isPrimeBig(nm[j]))c++;pcArr.push(c);}
+    var actP=0; for(var i=0;i<pcArr.length;i++)actP+=pcArr[i]; actP=pcArr.length?actP/pcArr.length:0;
+    var pairs=0,cop=0; for(var i=0;i<ro.rows.length;i++){var nm=ro.rows[i].n||[];for(var x=0;x<nm.length;x++)for(var y=x+1;y<nm.length;y++){pairs++;if(gcd(nm[x],nm[y])===1)cop++;}}
+    var aRate=pairs?cop/pairs:0;
+    var tCop=0,tPairs=0; for(var x=b.min;x<=b.max;x++)for(var y=b.min;y<=b.max;y++){if(x===y)continue;tPairs++;if(gcd(x,y)===1)tCop++;}
+    var tRate=tCop/tPairs;
+    var h='';
+    h+='<div class="stat">'+b.name+' · '+b.min+'~'+b.max+' 中素数 '+primes.length+' 个 · 互质结构分析</div>';
+    h+='<div class="formula">φ(n)=1~n 中与 n 互质的个数；欧拉定理：gcd(a,n)=1 时 a<sup>φ(n)</sup>≡1(mod n)<br><span class="small">'+b.name+'素数密度 '+(primeRate*100).toFixed(1)+'%，每期期望素数='+b.pick+'×'+primeRate.toFixed(3)+'='+expP.toFixed(2)+'</span></div>';
+    h+='<div class="cards">';
+    h+='<div class="card"><div class="t">🔢 数域素数</div><div class="v">'+primes.length+'</div><div style="font-size:11px;color:#aaa;">密度 '+(primeRate*100).toFixed(1)+'%</div></div>';
+    h+='<div class="card"><div class="t">🎯 每期期望素数</div><div class="v">'+expP.toFixed(2)+'</div><div style="font-size:11px;color:#aaa;">实际 '+actP.toFixed(2)+'</div></div>';
+    h+='<div class="card"><div class="t">🤝 理论互质率</div><div class="v">'+(tRate*100).toFixed(1)+'%</div><div style="font-size:11px;color:#aaa;">'+tCop+'/'+tPairs+'</div></div>';
+    h+='<div class="card"><div class="t">📊 实际互质率</div><div class="v">'+(aRate*100).toFixed(1)+'%</div><div style="font-size:11px;color:#aaa;">偏差 '+((aRate-tRate)*100).toFixed(2)+'%</div></div>';
+    h+='</div>';
+    h+='<div class="panel"><h3>数域素数列表（共 '+primes.length+' 个）</h3><div style="line-height:2;font-size:12px;color:#8ec5ff;">'+primes.join(' · ')+'</div></div>';
+    h+='<div class="panel"><h3>欧拉函数 φ(n) 表（前 20 个）</h3><table><tr><th>n</th><th>φ(n)</th><th>是否素数</th></tr>';
+    for(var n=b.min;n<=Math.min(b.max,b.min+19);n++){h+='<tr><td>'+n+'</td><td class="r">'+eulerPhi(n)+'</td><td>'+(isPrimeBig(n)?'<span class="ok">是</span>':'否')+'</td></tr>';}
+    h+='</table></div>';
+    h+='<div class="note"><b>数论意义：</b>φ(n) 刻画互质密度；欧拉定理 a<sup>φ(n)</sup>≡1(mod n) 仅对 PRNG 周期分析有意义，物理随机无周期可破。<span class="danger">非预测</span>。</div>';
+    return h;
+}
+// ⑦ 综合号码推荐（Top10完整注采样 + 推荐号码池复式，前+后区合一）
+function renderBigRecommend(key,Nsel){
+    var b=BIG[key]; var ro=bigRowsOf(key,Nsel); var N=b.max-b.min+1;
+    var coef=genFuncCombo(b.min,b.max,b.pick); var totalStr=combStr(N,b.pick); var totalLog=combLog(N,b.pick);
+    var maxC=0; for(var s in coef)if(coef[s]>maxC)maxC=coef[s];
+    var mu=bigMu(b);
+    var primes=[],primeSet={}; for(var v=b.min;v<=b.max;v++)if(isPrimeBig(v)){primes.push(v);primeSet[v]=1;}
+    var expP=b.pick*primes.length/N;
+    var freq={}; for(var v=b.min;v<=b.max;v++)freq[v]=0;
+    for(var i=0;i<ro.rows.length;i++){var nm=ro.rows[i].n||[];for(var j=0;j<nm.length;j++)if(freq[nm[j]]!=null)freq[nm[j]]++;}
+    for(var v in freq)freq[v]=ro.N?freq[v]/ro.N:0;
+    var maxF=0; for(var v in freq)if(freq[v]>maxF)maxF=freq[v];
+    var tCop=0,tPairs=0; for(var x=b.min;x<=b.max;x++)for(var y=b.min;y<=b.max;y++){if(x===y)continue;tPairs++;if(gcd(x,y)===1)tCop++;}
+    var tRate=tCop/tPairs;
+    var G={}; for(var x=b.min;x<=b.max;x++){G[x]={};for(var y=b.min;y<=b.max;y++)G[x][y]=gcd(x,y);}
+    var backDataKey=null,backReg=null,backB=null,backCntId=null,bfreq={},maxBF=0,bpool=[],recBack=[];
+    if(key==='dlt'){backDataKey='dltBack';backReg='dlt_back';backB={min:1,max:12,name:'后区'};backCntId='dlt_bcnt';}
+    else if(key==='ssq'){backDataKey='ssqBlue';backReg='ssq_blue';backB={min:1,max:16,name:'蓝球区'};backCntId='ssq_bcnt';}
+    if(backB){
+        var backRo=bigRowsOf(backDataKey,Nsel);
+        for(var v=backB.min;v<=backB.max;v++)bfreq[v]=0;
+        for(var i=0;i<backRo.rows.length;i++){var nm=backRo.rows[i].n||[];for(var j=0;j<nm.length;j++)if(bfreq[nm[j]]!=null)bfreq[nm[j]]++;}
+        for(var v in bfreq)bfreq[v]=backRo.N?bfreq[v]/backRo.N:0;
+        for(var v in bfreq)if(bfreq[v]>maxBF)maxBF=bfreq[v];
+        for(var v=backB.min;v<=backB.max;v++)bpool.push({v:v,s:bfreq[v]/(maxBF||1)});
+        bpool.sort(function(a,b){return b.s-a.s;});
+        var backRecLen=key==='dlt'?4:3;
+        for(var i=0;i<Math.min(backRecLen,bpool.length);i++)recBack.push(bpool[i].v);
+    }
+    function sampleRegion(lo,hi,n){var pool=[];for(var v=lo;v<=hi;v++)pool.push(v);for(var i=0;i<n;i++){var j=i+Math.floor(Math.random()*(pool.length-i));var t=pool[i];pool[i]=pool[j];pool[j]=t;}return pool.slice(0,n).sort(function(x,y){return x-y;});}
+    function sampleFull(){var front=sampleRegion(b.min,b.max,b.pick);var back=null;if(key==='dlt')back=sampleRegion(1,12,2);else if(key==='ssq')back=sampleRegion(1,16,1);return {front:front,back:back};}
+    function scoreFull(front,back){var s=0;for(var i=0;i<front.length;i++)s+=front[i];var sumScore=(coef[s]||0)/maxC;var pc=0;for(var i=0;i<front.length;i++)if(primeSet[front[i]])pc++;var primeScore=1-Math.abs(pc-expP)/b.pick;var consec=0;for(var i=0;i<front.length-1;i++)if(front[i+1]===front[i]+1)consec++;var formScore=consec===0?0.7:(consec>=3?0.3:(consec===1?0.85:0.5));var pairs=0,cop=0;for(var i=0;i<front.length;i++)for(var j=i+1;j<front.length;j++){pairs++;if(G[front[i]][front[j]]===1)cop++;}var copRate=pairs?cop/pairs:tRate;var coprimeScore=tRate>0?(1-Math.abs(copRate-tRate)/tRate):1;var hotSum=0;for(var i=0;i<front.length;i++)hotSum+=freq[front[i]]/maxF;var hotScore=hotSum/front.length;var frontTotal=0.30*sumScore+0.15*primeScore+0.20*formScore+0.10*coprimeScore+0.25*hotScore;var total=frontTotal;if(back){var bhot=0;for(var i=0;i<back.length;i++)bhot+=bfreq[back[i]]/(maxBF||1);total=0.85*frontTotal+0.15*(bhot/back.length);}return {total:total,sum:s,pc:pc,formScore:formScore,copRate:copRate};}
+    var SAMPLE=b.pick>=20?20000:50000;
+    var samples=[]; for(var t=0;t<SAMPLE;t++){var f=sampleFull();samples.push({f:f,sc:scoreFull(f.front,f.back)});}
+    samples.sort(function(a,b){return b.sc.total-a.sc.total;});
+    var top=samples.slice(0,10);
+    function topBall(f){var s='';for(var i=0;i<f.front.length;i++){var p=primeSet[f.front[i]];var nn=f.front[i]<10&&b.max>9?'0'+f.front[i]:''+f.front[i];s+="<span style='display:inline-block;min-width:20px;height:20px;line-height:20px;border-radius:50%;text-align:center;font-weight:700;color:#fff;margin:0 1px;font-size:10px;background:linear-gradient(135deg,"+(p?'#e74c3c,#c0392b':'#7f8c8d,#95a5a6')+");'>"+nn+'</span>';}if(f.back){s+="<span style='color:#aaa;margin:0 4px;'>|</span>";for(var i=0;i<f.back.length;i++){var nn=f.back[i]<10?'0'+f.back[i]:''+f.back[i];s+="<span style='display:inline-block;min-width:20px;height:20px;line-height:20px;border-radius:50%;text-align:center;font-weight:700;color:#fff;margin:0 1px;font-size:10px;background:linear-gradient(135deg,#3498db,#2980b9);'>"+nn+'</span>';}}return s;}
+    var avg=mu/b.pick;
+    function scoreNum(v){var hot=freq[v]/(maxF||1);var prime=primeSet[v]?1:0.6;var sumFit=1-Math.abs(v-avg)/(b.max-b.min);return 0.45*hot+0.20*prime+0.35*sumFit;}
+    var pool=[]; for(var v=b.min;v<=b.max;v++)pool.push({v:v,s:scoreNum(v)});
+    pool.sort(function(a,b){return b.s-a.s;});
+    var recLen=b.pick>=20?12:8;
+    var recFront=[]; for(var i=0;i<Math.min(recLen,pool.length);i++)recFront.push(pool[i].v);
+    var frontReg,frontName,frontCls,frontCntId;
+    if(key==='dlt'){frontReg='dlt_front';frontName='前区';frontCls='';frontCntId='dlt_fcnt';}
+    else if(key==='ssq'){frontReg='ssq_red';frontName='红球区';frontCls='';frontCntId='ssq_rcnt';}
+    else {frontReg='kl8_nums';frontName='号码池';frontCls='green';frontCntId='kl8_cnt';}
+    REC_POOL={};
+    REC_POOL[frontReg]=recFront.slice();
+    if(backReg)REC_POOL[backReg]=recBack.slice();
+    var modeK=0; for(var s in coef)if(coef[s]>(coef[modeK]||0))modeK=s;
+    var h='';
+    h+='<div class="stat">'+b.name+' · 窗口 '+ro.N+' 期 · 采样 '+SAMPLE.toLocaleString()+' 组 · 完整注Top10 + 号码池复式</div>';
+    h+='<div class="formula">完整注评分=0.85·前区(和值密度+素数+形态+互质+冷热)+0.15·后区(冷热)<br><span class="small"><b>上半</b>=完整注采样评分 Top10（前+后区合一）；<b>下半</b>=单号评分推荐池+复式。两者评分对象不同，结果不必一致。</span></div>';
+    h+='<div class="cards">';
+    h+='<div class="card"><div class="t">📊 总组合数</div><div class="v" style="font-size:11px;word-break:break-all;">'+totalStr+'</div><div style="font-size:11px;color:#aaa;">C('+N+','+b.pick+') '+totalStr.length+'位</div></div>';
+    h+='<div class="card"><div class="t">🎯 采样数</div><div class="v">'+SAMPLE.toLocaleString()+'</div></div>';
+    h+='<div class="card"><div class="t">🎯 众数和值</div><div class="v">'+modeK+'</div></div>';
+    h+='<div class="card"><div class="t">🔢 素数期望</div><div class="v">'+expP.toFixed(2)+'</div></div>';
+    h+='</div>';
+    TOP10_LIST=top;
+    h+="<div class='panel'><h3>🏆 完整注 Top 10（前+后区合一，采样评分排序） <button class='copybtn' onclick='copyTop10()' style='float:right;padding:4px 12px;font-size:12px;'>📋 复制Top10</button></h3>";
+    for(var i=0;i<top.length;i++){var sc=top[i].sc;
+        h+="<div style='padding:6px 10px;border-bottom:1px solid #333;'><span style='color:#feca57;font-weight:700;'>#"+(i+1)+'</span> '+topBall(top[i].f)+"<span style='color:#aaa;font-size:11px;margin-left:6px;'> 和值"+sc.sum+' · 素数'+sc.pc+'/'+b.pick+' · 形态'+sc.formScore.toFixed(2)+' · 互质'+(sc.copRate*100).toFixed(0)+'% · 总分<b style="color:#feca57;">'+(sc.total*100).toFixed(2)+'</b></span></div>';
+    }
+    h+='</div>';
+    if(key==='kl8'){
+        var topCnt={};
+        for(var i=0;i<top.length;i++){var fr=top[i].f.front;for(var j=0;j<fr.length;j++){var vv=fr[j];topCnt[vv]=(topCnt[vv]||0)+1;}}
+        var topNums=[];
+        for(var vv in topCnt){topNums.push({v:+vv,cnt:topCnt[vv],sc:scoreNum(+vv)});}
+        topNums.sort(function(a,b){if(b.cnt!==a.cnt)return b.cnt-a.cnt;return b.sc-a.sc;});
+        var top10n=topNums.slice(0,10);
+        KL8_PICK10=top10n;
+        h+="<div class='panel'><h3>⭐ 精选 Top10 号码（从完整注Top10的200个号码次中，按出现次数+评分抽取最优10个） <button class='copybtn' onclick='copyKl8Pick10()' style='float:right;padding:4px 12px;font-size:12px;'>📋 复制</button></h3>";
+        h+="<div style='padding:10px 0;text-align:center;'>";
+        for(var i=0;i<top10n.length;i++){var v=top10n[i].v;var nn=v<10?'0'+v:''+v;
+            h+="<span style='display:inline-block;min-width:34px;height:34px;line-height:34px;border-radius:50%;text-align:center;font-weight:700;color:#fff;margin:3px;font-size:14px;background:linear-gradient(135deg,#27ae60,#229954);'>"+nn+'</span>';}
+        h+="</div>";
+        h+="<table><tr><th>排名</th><th>号码</th><th>出现次数(满10)</th><th>单号评分</th></tr>";
+        for(var i=0;i<top10n.length;i++){var v=top10n[i].v;h+='<tr><td>#'+(i+1)+'</td><td>'+(v<10?'0'+v:v)+'</td><td class="r">'+top10n[i].cnt+'</td><td class="r">'+(top10n[i].sc*100).toFixed(1)+'</td></tr>';}
+        h+='</table>';
+        h+="<div class='sub' style='margin-top:6px;'>这10个号码可作为<b>选十玩法</b>的一注推荐（从Top10完整注的号码中精选，出现次数多+评分高）。</div></div>";
+    }
+    h+='<div class="panel"><h3>🎯 推荐号码池（单号评分，默认勾选可复式）</h3>';
+    h+='<h3>'+frontName+'（1-'+b.max+'，评分降序，推荐'+recFront.length+'个黄框，已选 <span class="picksel" id="'+frontCntId+'">0</span>）</h3><div class="numpool">';
+    for(var i=0;i<pool.length;i++){var v=pool[i].v;var nn=v<10&&b.max>9?'0'+v:''+v;var isRec=recFront.indexOf(v)>=0;
+        h+="<div class='nball "+frontCls+"' data-reg='"+frontReg+"' data-num='"+v+"' onclick='onBallClick(this)'"+(isRec?" style='outline:2px solid #feca57;'":"")+">"+nn+'</div>';}
+    h+='</div>';
+    h+='<div class="panel"><h3>推荐号码评分表（Top '+recFront.length+'）</h3><table><tr><th>号码</th><th>评分</th><th>冷热</th><th>素数</th><th>和值贴合</th></tr>';
+    for(var i=0;i<recFront.length;i++){var v=recFront[i];var sc=scoreNum(v);
+        h+='<tr><td>'+(v<10&&b.max>9?'0'+v:v)+'</td><td class="r">'+(sc*100).toFixed(1)+'</td><td class="r">'+(freq[v]/(maxF||1)*100).toFixed(0)+'%</td><td>'+(primeSet[v]?'<span class="ok">是</span>':'否')+'</td><td class="r">'+((1-Math.abs(v-avg)/(b.max-b.min))*100).toFixed(0)+'%</td></tr>';}
+    h+='</table></div>';
+    if(backB){
+        h+='<h3>'+backB.name+'（1-'+backB.max+'，冷热降序，推荐'+recBack.length+'个黄框，已选 <span class="picksel" id="'+backCntId+'">0</span>）</h3><div class="numpool">';
+        for(var i=0;i<bpool.length;i++){var v=bpool[i].v;var nn=v<10&&backB.max>9?'0'+v:''+v;var isRec=recBack.indexOf(v)>=0;
+            h+="<div class='nball blue' data-reg='"+backReg+"' data-num='"+v+"' onclick='onBallClick(this)'"+(isRec?" style='outline:2px solid #feca57;'":"")+">"+nn+'</div>';}
+        h+='</div>';
+    }
+    if(key==='kl8'){
+        h+="<div class='ctrl'><label>玩法</label><select id='kl8_play' onchange='setPlay(this.value)'><option value='6'>选六</option><option value='7'>选七</option><option value='8'>选八</option><option value='9'>选九</option><option value='10' selected>选十</option></select> <span style='font-size:11px;color:#aaa;'>需≥<span id='kl8_need'>10</span>个，选十≤15</span></div>";
+    }
+    h+="<div class='comboout'><div id='combo_result' style='font-size:14px;line-height:2;'>计算中...</div><button class='copybtn' onclick='copyCombo()'>📋 一键复制复式</button></div>";
+    h+='<div class="note"><b>说明：</b>上半 Top10 为<b>完整注采样评分</b>（前+后区合一）；下半号码池为<b>单号评分</b>（可勾选做复式）。两者评分对象不同，结果不必一致。<span class="danger">⚠️ 每注理论概率 1/'+totalStr+'，非预测，理性参考。</span></div>';
+    return h;
+}
+
+// ===== ⑧ 复式选号计算器 =====
+var COMBO_SEL = {};
+var COMBO_PLAY = 10;
+var COMBO_COPY = '';
+var REC_POOL = {};
+function getSet(id){ if(!COMBO_SEL[id])COMBO_SEL[id]={}; return COMBO_SEL[id]; }
+function onBallClick(el){
+    var reg = el.getAttribute('data-reg');
+    var n = +el.getAttribute('data-num');
+    var s = getSet(reg);
+    if(s[n]){ delete s[n]; el.classList.remove('on'); }
+    else { s[n]=1; el.classList.add('on'); }
+    recalcCombo();
+}
+function initRecCombo(){
+    COMBO_SEL={};
+    for(var reg in REC_POOL){
+        var arr=REC_POOL[reg];
+        var s=getSet(reg);
+        for(var i=0;i<arr.length;i++)s[arr[i]]=1;
+        var balls=document.querySelectorAll("[data-reg='"+reg+"']");
+        for(var j=0;j<balls.length;j++){var n=+balls[j].getAttribute('data-num');if(s[n])balls[j].classList.add('on');}
+    }
+    recalcCombo();
+}
+function setPlay(p){ COMBO_PLAY = +p; recalcCombo(); }
+function sortedKeys(s){ var a=[]; for(var k in s)a.push(+k); a.sort(function(x,y){return x-y;}); return a; }
+function fmtNums(a, pad){ var r=[]; for(var i=0;i<a.length;i++){var n=a[i]; r.push(pad&&n<10?'0'+n:''+n);} return r.join(' '); }
+function renderComboPicker(key){
+    var h='';
+    h+='<div class="stat">⑧ 复式选号计算器 · 点击号码选择/取消，实时计算注数与金额，一键复制</div>';
+    function balls(reg, lo, hi, cls){
+        var s=''; for(var n=lo;n<=hi;n++){var nn=(n<10&&hi>9)?'0'+n:''+n; s+="<div class='nball "+cls+"' data-reg='"+reg+"' data-num='"+n+"' onclick='onBallClick(this)'>"+nn+'</div>';} return s;
+    }
+    if(key==='pl3'||key==='fc3d'||key==='pl5'){
+        var d = key==='pl5'?5:3;
+        var posL = key==='pl5'?['万','千','百','十','个']:['百','十','个'];
+        var name = key==='pl5'?'排列五':(key==='pl3'?'排列三':'福彩3D');
+        h+='<div class="formula">'+name+'复式：每位选 1~10 个号码，注数 = 各位所选个数之积，单注 2 元</div>';
+        for(var i=0;i<d;i++){
+            h+='<h3>'+posL[i]+'位（已选 <span class="picksel" id="'+key+'_cnt'+i+'">0</span> 个）</h3><div class="numpool">'+balls(key+'_p'+i,0,9,'')+'</div>';
+        }
+    } else if(key==='dlt'){
+        h+='<div class="formula">大乐透复式：前区选 ≥5 个，后区选 ≥2 个，注数 = C(前区,5)×C(后区,2)，单注 2 元。<b>前+后区合一才是完整注</b>。</div>';
+        h+='<h3>前区（1-35，已选 <span class="picksel" id="dlt_fcnt">0</span> 个，需≥5）</h3><div class="numpool">'+balls('dlt_front',1,35,'')+'</div>';
+        h+='<h3>后区（1-12，已选 <span class="picksel" id="dlt_bcnt">0</span> 个，需≥2）</h3><div class="numpool">'+balls('dlt_back',1,12,'blue')+'</div>';
+    } else if(key==='ssq'){
+        h+='<div class="formula">双色球复式：红区选 ≥6 个，蓝区选 ≥1 个，注数 = C(红区,6)×蓝区数，单注 2 元。<b>红+蓝合一才是完整注</b>。</div>';
+        h+='<h3>红球区（1-33，已选 <span class="picksel" id="ssq_rcnt">0</span> 个，需≥6）</h3><div class="numpool">'+balls('ssq_red',1,33,'')+'</div>';
+        h+='<h3>蓝球区（1-16，已选 <span class="picksel" id="ssq_bcnt">0</span> 个，需≥1）</h3><div class="numpool">'+balls('ssq_blue',1,16,'blue')+'</div>';
+    } else if(key==='kl8'){
+        h+='<div class="formula">快乐8 复式：选玩法 + 选号数≥玩法数，注数 = C(选号数,玩法数)，单注 2 元。选十最多 15 个号码。</div>';
+        h+="<div class='ctrl'><label>玩法</label><select id='kl8_play' onchange='setPlay(this.value)'><option value='6'>选六（选6个）</option><option value='7'>选七</option><option value='8'>选八</option><option value='9'>选九</option><option value='10' selected>选十（选10个）</option></select></div>";
+        h+="<h3>号码池（1-80，已选 <span class='picksel' id='kl8_cnt'>0</span> 个，需≥<span id='kl8_need'>10</span>，选十≤15）</h3><div class='numpool'>"+balls('kl8_nums',1,80,'green')+'</div>';
+    }
+    h+="<div class='comboout'><div id='combo_result' style='font-size:14px;line-height:2;'>请选择号码</div><button class='copybtn' onclick='copyCombo()'>📋 一键复制</button></div>";
+    return h;
+}
+function recalcCombo(){
+    var key = document.getElementById('selType').value;
+    var el = document.getElementById('combo_result');
+    if(!el) return;
+    var zhu=0, amt=0, info='请选择号码', copyText='';
+    if(key==='pl3'||key==='fc3d'||key==='pl5'){
+        var d = key==='pl5'?5:3;
+        var posL = key==='pl5'?['万','千','百','十','个']:['百','十','个'];
+        var name = key==='pl5'?'排列五':(key==='pl3'?'排列三':'福彩3D');
+        var cnts=[], parts=[], copyParts=[];
+        for(var i=0;i<d;i++){
+            var ks = sortedKeys(getSet(key+'_p'+i));
+            cnts.push(ks.length);
+            var cel = document.getElementById(key+'_cnt'+i); if(cel) cel.textContent = ks.length;
+            parts.push(posL[i]+'位 '+ks.length+'个');
+            copyParts.push(posL[i]+'位: '+fmtNums(ks, false));
+        }
+        zhu = cnts.reduce(function(a,b){return a*b;},1);
+        amt = zhu*2;
+        info = '<b>'+name+'复式</b><br>'+parts.join(' · ')+'<br>注数: '+cnts.join('×')+' = <span class="picksel">'+zhu+'</span> 注<br>金额: <span class="picksel">'+amt+'</span> 元';
+        copyText = '【'+name+'复式】\\n'+copyParts.join('\\n')+'\\n注数: '+cnts.join('×')+'='+zhu+'注\\n金额: '+amt+'元';
+    } else if(key==='dlt'){
+        var fs = sortedKeys(getSet('dlt_front'));
+        var bs = sortedKeys(getSet('dlt_back'));
+        var fcel=document.getElementById('dlt_fcnt'),bcel=document.getElementById('dlt_bcnt');
+        if(fcel)fcel.textContent=fs.length; if(bcel)bcel.textContent=bs.length;
+        if(fs.length>=5 && bs.length>=2){
+            zhu = Math.round(binom(fs.length,5)*binom(bs.length,2));
+            amt = zhu*2;
+            info = '<b>大乐透复式（前+后区完整注）</b><br>前区 '+fs.length+' 个 · 后区 '+bs.length+' 个<br>注数: C('+fs.length+',5)×C('+bs.length+',2) = <span class="picksel">'+zhu+'</span> 注<br>金额: <span class="picksel">'+amt+'</span> 元';
+            copyText = '【大乐透复式】\\n前区('+fs.length+'): '+fmtNums(fs,true)+'\\n后区('+bs.length+'): '+fmtNums(bs,true)+'\\n注数: C('+fs.length+',5)×C('+bs.length+',2)='+zhu+'注\\n金额: '+amt+'元';
+        } else {
+            info = '前区需≥5个（当前'+fs.length+'），后区需≥2个（当前'+bs.length+'）';
+        }
+    } else if(key==='ssq'){
+        var rs = sortedKeys(getSet('ssq_red'));
+        var bl = sortedKeys(getSet('ssq_blue'));
+        var rcel=document.getElementById('ssq_rcnt'),bcel=document.getElementById('ssq_bcnt');
+        if(rcel)rcel.textContent=rs.length; if(bcel)bcel.textContent=bl.length;
+        if(rs.length>=6 && bl.length>=1){
+            zhu = Math.round(binom(rs.length,6)*bl.length);
+            amt = zhu*2;
+            info = '<b>双色球复式（红+蓝完整注）</b><br>红球 '+rs.length+' 个 · 蓝球 '+bl.length+' 个<br>注数: C('+rs.length+',6)×'+bl.length+' = <span class="picksel">'+zhu+'</span> 注<br>金额: <span class="picksel">'+amt+'</span> 元';
+            copyText = '【双色球复式】\\n红球('+rs.length+'): '+fmtNums(rs,true)+'\\n蓝球('+bl.length+'): '+fmtNums(bl,true)+'\\n注数: C('+rs.length+',6)×'+bl.length+'='+zhu+'注\\n金额: '+amt+'元';
+        } else {
+            info = '红区需≥6个（当前'+rs.length+'），蓝区需≥1个（当前'+bl.length+'）';
+        }
+    } else if(key==='kl8'){
+        var ns = sortedKeys(getSet('kl8_nums'));
+        var k = COMBO_PLAY;
+        var cel=document.getElementById('kl8_cnt'),nel=document.getElementById('kl8_need');
+        if(cel)cel.textContent=ns.length; if(nel)nel.textContent=k;
+        var maxN = k===10?15:(k+5);
+        var playName = ['','','','','','','选六','选七','选八','选九','选十'][k];
+        if(ns.length>=k && ns.length<=maxN){
+            zhu = Math.round(binom(ns.length,k));
+            amt = zhu*2;
+            info = '<b>快乐8 '+playName+'复式</b><br>选号 '+ns.length+' 个 · 玩法选'+k+'<br>注数: C('+ns.length+','+k+') = <span class="picksel">'+zhu+'</span> 注<br>金额: <span class="picksel">'+amt+'</span> 元';
+            copyText = '【快乐8 '+playName+'复式】\\n号码('+ns.length+'): '+fmtNums(ns,true)+'\\n注数: C('+ns.length+','+k+')='+zhu+'注\\n金额: '+amt+'元';
+        } else {
+            info = '需选 '+k+'~'+maxN+' 个（当前 '+ns.length+' 个）';
+        }
+    }
+    el.innerHTML = info;
+    COMBO_COPY = copyText;
+}
+function copyCombo(){
+    if(!COMBO_COPY){ alert('请先选择足够号码'); return; }
+    var ta=document.createElement('textarea'); ta.value=COMBO_COPY; ta.style.position='fixed'; ta.style.top='-9999px'; document.body.appendChild(ta); ta.select();
+    var ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
+    document.body.removeChild(ta);
+    var el=document.getElementById('combo_result');
+    if(ok && el){
+        el.innerHTML='<span class="ok" style="font-size:15px;">✅ 已复制到剪贴板：</span><br><pre style="white-space:pre-wrap;color:#aaa;font-size:12px;margin-top:6px;">'+COMBO_COPY+'</pre>';
+        setTimeout(function(){ recalcCombo(); },2500);
+    }     else { alert('复制失败，请手动选择文本'); }
+}
+var TOP10_LIST=[];
+function copyTop10(){
+    if(!TOP10_LIST.length){alert('无Top10数据');return;}
+    var key=document.getElementById('selType').value;
+    var txt='';
+    if(isBigKey(key)){
+        var b=BIG[key];
+        var frontName=key==='dlt'?'前区':(key==='ssq'?'红球':'号码');
+        var backName=key==='dlt'?'后区':'蓝球';
+        txt='【'+b.name+' Top10 推荐（欧拉完整注评分）】\\n';
+        for(var i=0;i<TOP10_LIST.length;i++){
+            var f=TOP10_LIST[i].f;
+            var line='#'+(i+1)+' '+frontName+': '+fmtNums(f.front,true);
+            if(f.back)line+=' | '+backName+': '+fmtNums(f.back,true);
+            txt+=line+'\\n';
+        }
+    } else {
+        var cfg=CFG[key];
+        txt='【'+cfg.name+' Top10 推荐（欧拉组合评分）】\\n';
+        for(var i=0;i<TOP10_LIST.length;i++){
+            txt+='#'+(i+1)+' '+TOP10_LIST[i].arr.join(' ')+'\\n';
+        }
+    }
+    var ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.top='-9999px';document.body.appendChild(ta);ta.select();
+    var ok=false;try{ok=document.execCommand('copy');}catch(e){}
+    document.body.removeChild(ta);
+    if(ok){alert('已复制 Top10 推荐：\\n\\n'+txt);}else{alert('复制失败，请手动选择');}
+}
+
+var KL8_PICK10=[];
+function copyKl8Pick10(){
+    if(!KL8_PICK10.length){alert('无精选号码数据');return;}
+    var nums=[];for(var i=0;i<KL8_PICK10.length;i++){var v=KL8_PICK10[i].v;nums.push(v<10?'0'+v:''+v);}
+    var txt='【快乐8 精选Top10号码（从完整注Top10抽取）】\\n'+nums.join(' ')+'\\n注：可作为选十推荐，单注2元';
+    var ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.top='-9999px';document.body.appendChild(ta);ta.select();
+    var ok=false;try{ok=document.execCommand('copy');}catch(e){}
+    document.body.removeChild(ta);
+    if(ok){alert('已复制精选Top10号码：\\n\\n'+txt);}else{alert('复制失败');}
+}
+
+function recalc(){
+    var key=document.getElementById('selType').value;
+    var Nsel=parseInt(document.getElementById('selN').value,10);
+    var algo=document.getElementById('selAlgo').value;
+    var h='';
+    if(algo==='combopick'){
+        h=renderComboPicker(key);
+        document.getElementById('result').innerHTML=h;
+        recalcCombo();
+        return;
+    }
+    if(algo==='recommend'){
+        if(isBigKey(key)) h=renderBigRecommend(key,Nsel);
+        else h=renderRecommend(CFG[key],Nsel);
+        document.getElementById('result').innerHTML=h;
+        initRecCombo();
+        return;
+    }
+    if(isBigKey(key)){
+        if(algo==='genfunc')h=renderBigGenFunc(key,Nsel);
+        else if(algo==='emacl')h=renderBigEmacl(key,Nsel);
+        else if(algo==='stirling')h=renderBigStirling(key,Nsel);
+        else if(algo==='poisson')h=renderBigPoisson(key,Nsel);
+        else if(algo==='penta')h=renderBigPenta(key,Nsel);
+        else if(algo==='phi')h=renderBigPhi(key,Nsel);
+    } else {
+        var cfg=CFG[key];
+        if(algo==='genfunc')h=renderGenFunc(cfg,Nsel);
+        else if(algo==='emacl')h=renderEmacl(cfg,Nsel);
+        else if(algo==='stirling')h=renderStirling(cfg,Nsel);
+        else if(algo==='poisson')h=renderPoisson(cfg,Nsel);
+        else if(algo==='penta')h=renderPenta(cfg,Nsel);
+        else if(algo==='phi')h=renderPhi(cfg,Nsel);
+    }
+    document.getElementById('result').innerHTML=h;
+}
+document.getElementById('selType').addEventListener('change',recalc);
+document.getElementById('selN').addEventListener('change',recalc);
+document.getElementById('selAlgo').addEventListener('change',recalc);
+recalc();
+</script>
+</body>
+</html>`;
+}
+
+/**
+ * 大乐透/双色球 素数分析
+ * 大乐透：前区 1-35 选 5（素数 11 个）、后区 1-12 选 2（素数 5 个）
+ * 双色球：红区 1-33 选 6（素数 11 个）、蓝区 1-16 选 1（素数 6 个）
+ * 号码为不放回抽取，每期素数个数服从超几何分布（而非二项分布）。
+ * @param {string} key - 'dlt' 或 'ssq'
+ * @param {Array<Object>} history - 历史开奖（旧→新）
+ */
+function getBigPrimeAnalysisHtml(key, history) {
+    const zones = key === 'dlt' ? [
+        { id: 'f', label: '前区', field: 'f', max: 35, pick: 5, primes: [2,3,5,7,11,13,17,19,23,29,31] },
+        { id: 'b', label: '后区', field: 'b', max: 12, pick: 2, primes: [2,3,5,7,11] }
+    ] : [
+        { id: 'f', label: '红区', field: 'f', max: 33, pick: 6, primes: [2,3,5,7,11,13,17,19,23,29,31] },
+        { id: 'b', label: '蓝区', field: 'b', max: 16, pick: 1, primes: [2,3,5,7,11,13] }
+    ];
+    const cfgJson = JSON.stringify({ name: key === 'dlt' ? '大乐透' : '双色球', zones: zones });
+    const dataJson = JSON.stringify(history.map(h => ({
+        p: h.period,
+        f: (key === 'dlt' ? (h.front || []) : (h.red || [])),
+        b: (key === 'dlt' ? (h.back || []) : (h.blue || []))
+    })));
+    return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>${key === 'dlt' ? '大乐透' : '双色球'}素数分析</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #1e1e1e; color: #ddd; font-family: "Segoe UI","Microsoft YaHei",sans-serif; font-size: 13px; padding: 16px; }
+h2 { color: #e8a87c; margin-bottom: 6px; font-size: 20px; }
+h3 { color: #8ec5ff; margin: 14px 0 8px; font-size: 15px; }
+.sub { color: #aaa; font-size: 12px; line-height: 1.7; margin-bottom: 10px; }
+.ctrl { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.ctrl label { color: #8ec5ff; font-size: 12px; }
+select { background: #2d2d30; color: #ddd; border: 1px solid #555; border-radius: 5px; padding: 4px 8px; font-size: 13px; }
+.panel { background: #252526; border: 1px solid #444; border-radius: 8px; padding: 14px; margin-bottom: 12px; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+th, td { border: 1px solid #444; padding: 5px 7px; text-align: center; font-size: 12px; }
+th { background: #2d2d30; color: #8ec5ff; }
+.ball { display: inline-block; min-width: 24px; height: 24px; line-height: 24px; border-radius: 50%; text-align: center; font-size: 11px; font-weight: 700; color: #fff; margin: 1px 2px; padding: 0 3px; }
+.ball.p { background: linear-gradient(135deg,#e74c3c,#c0392b); }
+.ball.np { background: linear-gradient(135deg,#7f8c8d,#95a5a6); }
+.stat { color: #feca57; font-size: 13px; margin: 8px 0; line-height: 1.9; }
+.barwrap { display: inline-block; width: 120px; height: 14px; background: #1a1a1a; border-radius: 3px; overflow: hidden; vertical-align: middle; }
+.barfill { height: 100%; border-radius: 3px; }
+.barfill.act { background: linear-gradient(90deg,#3498db,#e74c3c); }
+.barfill.the { background: rgba(142,197,255,0.4); }
+.trend { display: flex; align-items: flex-end; gap: 3px; height: 90px; padding: 8px 4px; border-bottom: 1px solid #444; overflow-x: auto; }
+.tbar { flex: 0 0 22px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.tbar .bar { width: 14px; border-radius: 3px 3px 0 0; }
+.tbar .lab { font-size: 9px; color: #aaa; margin-top: 2px; }
+.cards { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0; }
+.card { background: #252526; border: 1px solid #444; border-radius: 8px; padding: 10px 14px; min-width: 150px; }
+.card .t { color: #8ec5ff; font-size: 12px; }
+.card .v { color: #feca57; font-size: 16px; font-weight: 700; margin-top: 4px; }
+.note { background: rgba(142,197,255,0.08); border: 1px solid rgba(142,197,255,0.25); border-radius: 8px; padding: 10px 14px; color: #aaa; font-size: 12px; line-height: 1.9; margin-top: 12px; }
+.note b { color: #8ec5ff; }
+.danger { color: #e74c3c; }
+</style>
+</head>
+<body>
+<h2>🔢 ${key === 'dlt' ? '大乐透' : '双色球'} 素数分析</h2>
+<div class="sub">统计每期开奖号中的素数个数，按区对比超几何理论分布，查看转移规律、走势与各素数号码热度，并给出素数个数形态建议。红球=素数，灰球=非素数。</div>
+<div class="ctrl">
+    <label>区域</label>
+    <select id="selZone">
+        <option value="f">${key === 'dlt' ? '前区（35选5）' : '红区（33选6）'}</option>
+        <option value="b">${key === 'dlt' ? '后区（12选2）' : '蓝区（16选1）'}</option>
+    </select>
+    <label>统计期数</label>
+    <select id="selN">
+        <option value="100">近 100 期</option>
+        <option value="300" selected>近 300 期</option>
+        <option value="0">全部</option>
+    </select>
+</div>
+<div id="result"></div>
+<div class="note">
+    <b>理论超几何分布：</b>从 N 个号中不放回抽 n 个（其中 K 个素数），恰好 k 个素数的概率 = C(K,k)×C(N−K,n−k)/C(N,n)。<br>
+    <span id="noteDetail"></span>
+    <span class="danger">⚠️ 每期独立随机，素数分布仅是统计参考，对下期无预测效力。</span>
+</div>
+<script>
+var DATA = ${dataJson};
+var CFG = ${cfgJson};
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function comb(n,k){if(k<0||k>n)return 0;var r=1;for(var i=0;i<k;i++)r=r*(n-i)/(i+1);return r;}
+function hyp(N,K,n,k){return comb(K,k)*comb(N-K,n-k)/comb(N,n);}
+function getZone(){var v=document.getElementById('selZone').value;for(var i=0;i<CFG.zones.length;i++)if(CFG.zones[i].id===v)return CFG.zones[i];return CFG.zones[0];}
+function isP(z,n){for(var i=0;i<z.primes.length;i++)if(z.primes[i]===n)return true;return false;}
+function ballsHtml(z,arr){
+    var s=arr.slice().sort(function(a,b){return a-b;}),h='';
+    for(var i=0;i<s.length;i++)h+='<span class="ball '+(isP(z,s[i])?'p':'np')+'">'+s[i]+'</span>';
+    return h;
+}
+var noteHtml='';
+for(var zi=0;zi<CFG.zones.length;zi++){
+    var z=CFG.zones[zi];
+    noteHtml+='· '+CFG.name+z.label+'：'+z.max+'选'+z.pick+'，素数 '+z.primes.length+' 个（'+z.primes.join('/')+'），期望素数个数 <b>'+(z.pick*z.primes.length/z.max).toFixed(2)+'</b>。<br>';
+}
+document.getElementById('noteDetail').innerHTML=noteHtml;
+function recalc(){
+    var z=getZone(),all=DATA;
+    if(!all.length){document.getElementById('result').innerHTML='<div class="panel">暂无数据，请先刷新彩票数据。</div>';return;}
+    var Nsel=parseInt(document.getElementById('selN').value,10);
+    var N=Nsel===0?all.length:Math.min(Nsel,all.length);
+    var rows=all.slice(all.length-N),d=z.pick;
+    var nums=rows.map(function(r){return (r[z.field]||[]).slice();});
+    var pcount=nums.map(function(a){var c=0;for(var i=0;i<a.length;i++)if(isP(z,a[i]))c++;return c;});
+    var dist=[],th=[],k;
+    for(k=0;k<=d;k++){dist[k]=0;th[k]=hyp(z.max,z.primes.length,d,k);}
+    for(var i=0;i<pcount.length;i++)dist[pcount[i]]++;
+    var trans=[];for(var a=0;a<=d;a++){trans[a]=[];for(var b=0;b<=d;b++)trans[a][b]=0;}
+    for(var i=0;i<pcount.length-1;i++)trans[pcount[i]][pcount[i+1]]++;
+    var trN=Math.min(40,N),trend=pcount.slice(-trN),lastK=pcount[pcount.length-1];
+    var kMode=0;for(k=1;k<=d;k++)if(dist[k]>dist[kMode])kMode=k;
+    var kTheory=0;for(k=1;k<=d;k++)if(th[k]>th[kTheory])kTheory=k;
+    var kTrans=-1,lastRowSum=0;for(var b=0;b<=d;b++)lastRowSum+=trans[lastK][b];
+    if(lastRowSum>0){kTrans=0;for(var b=1;b<=d;b++)if(trans[lastK][b]>trans[lastK][kTrans])kTrans=b;}
+    var expect=N*d/z.max;
+    var pf=z.primes.map(function(p){var c=0;for(var i=0;i<nums.length;i++)for(var j=0;j<nums[i].length;j++)if(nums[i][j]===p)c++;return {p:p,c:c};});
+    var h='';
+    var last=rows[rows.length-1];
+    h+='<div class="stat">'+CFG.name+' · '+z.label+' · 窗口 '+N+' 期（共 '+all.length+' 期） · 最新期 '+esc(last.p)+'<br>';
+    for(var q=0;q<CFG.zones.length;q++)h+='&nbsp;&nbsp;'+CFG.zones[q].label+'：'+ballsHtml(CFG.zones[q],last[CFG.zones[q].field]||[])+'<br>';
+    h+='&nbsp;&nbsp;'+z.label+'素数池：'+z.primes.join(' / ')+' · 本期 '+z.label+'素数个数 <b>'+lastK+' / '+d+'</b></div>';
+    h+='<div class="cards">';
+    h+='<div class="card"><div class="t">📊 实际最频繁素数个数</div><div class="v">'+kMode+' 个</div><div style="font-size:11px;color:#aaa;">占 '+(dist[kMode]/N*100).toFixed(1)+'%</div></div>';
+    h+='<div class="card"><div class="t">🧮 理论最可能素数个数</div><div class="v">'+kTheory+' 个</div><div style="font-size:11px;color:#aaa;">概率 '+(th[kTheory]*100).toFixed(1)+'%</div></div>';
+    if(kTrans>=0)h+='<div class="card"><div class="t">🔁 上期'+lastK+'个→下期最可能</div><div class="v">'+kTrans+' 个</div><div style="font-size:11px;color:#aaa;">转移占 '+(trans[lastK][kTrans]/lastRowSum*100).toFixed(1)+'%</div></div>';
+    h+='</div>';
+    var agree=(kMode===kTheory)&&(kTrans<0||kTrans===kTheory);
+    var recK=agree?kTheory:(kMode===kTheory?kTheory:(kTrans>=0?kTrans:kTheory));
+    h+='<div class="panel"><h3>🎯 素数个数推荐（'+z.label+'）</h3>';
+    h+='<div class="sub">实际最频 <b style="color:#feca57;">'+kMode+'</b> · 理论最可能 <b style="color:#feca57;">'+kTheory+'</b>'+(kTrans>=0?' · 转移推荐 <b style="color:#feca57;">'+kTrans+'</b>':'')+' · '+(agree?'<span style="color:#2ecc71;">三者一致，信号较强</span>':'<span style="color:#f39c12;">信号分化，建议参考分布表</span>')+'</div>';
+    var cnt=comb(z.primes.length,recK)*comb(z.max-z.primes.length,d-recK);
+    h+='<div style="margin:6px 0;">推荐素数个数 = <b style="color:#feca57;font-size:16px;">'+recK+'</b> 个（共 '+d+' 个号） · 该形态号码组合数 = '+cnt.toLocaleString()+' 种 · 理论概率 '+(th[recK]*100).toFixed(2)+'%</div>';
+    var ex=[],np=[];for(var v=1;v<=z.max;v++)if(!isP(z,v))np.push(v);
+    for(var i=0;i<recK;i++)ex.push(z.primes[i]);for(var i=0;i<d-recK;i++)ex.push(np[i]);
+    h+='<div style="margin:6px 0;">示例（素数个数='+recK+'，非唯一）：'+ballsHtml(z,ex)+'</div></div>';
+    h+='<div class="panel"><h3>📈 素数个数分布（实际 vs 理论超几何分布）</h3>';
+    h+='<table><thead><tr><th>素数个数</th><th>实际期数</th><th>实际占比</th><th>分布条</th><th>理论概率</th><th>理论条</th><th>号码组合数</th></tr></thead><tbody>';
+    for(k=0;k<=d;k++){
+        var actPct=dist[k]/N*100,thePct=th[k]*100;
+        var combCnt=comb(z.primes.length,k)*comb(z.max-z.primes.length,d-k);
+        h+='<tr><td><b style="color:#feca57;">'+k+'</b> 个</td><td>'+dist[k]+'</td><td>'+actPct.toFixed(1)+'%</td><td><span class="barwrap"><span class="barfill act" style="width:'+Math.round(actPct)+'%;"></span></span></td><td>'+thePct.toFixed(1)+'%</td><td><span class="barwrap"><span class="barfill the" style="width:'+Math.round(thePct)+'%;"></span></span></td><td>'+combCnt.toLocaleString()+'</td></tr>';
+    }
+    h+='</tbody></table><div class="sub">红条=实际占比，蓝条=理论超几何概率。两者接近说明符合随机假设；明显偏离可关注。</div></div>';
+    h+='<div class="panel"><h3>🔥 '+z.label+'各素数号码热度</h3>';
+    h+='<table><thead><tr><th>素数号码</th><th>出现期数</th><th>占比</th><th>条</th><th>理论期望期数</th><th>偏差</th></tr></thead><tbody>';
+    for(var i=0;i<pf.length;i++){
+        var pct=pf[i].c/N*100,dev=pf[i].c-expect;
+        h+='<tr><td><span class="ball p">'+pf[i].p+'</span></td><td>'+pf[i].c+'</td><td>'+pct.toFixed(1)+'%</td><td><span class="barwrap"><span class="barfill act" style="width:'+Math.round(pct)+'%;"></span></span></td><td>'+expect.toFixed(1)+'</td><td style="'+(dev>=0?'color:#e74c3c;':'color:#3498db;')+';">'+(dev>=0?'+':'')+dev.toFixed(1)+'</td></tr>';
+    }
+    h+='</tbody></table><div class="sub">每个号码在 '+N+' 期中的理论出现期数 = '+N+'×'+d+'/'+z.max+' = '+expect.toFixed(1)+'。红=高于期望，蓝=低于期望。</div></div>';
+    h+='<div class="panel"><h3>🔁 素数个数转移矩阵（本期 → 下期）</h3>';
+    h+='<div class="sub">单元格 = 本期素数个数为行时，下期素数个数为列的期数（占比%）。</div>';
+    h+='<table><thead><tr><th>本期\\下期</th>';
+    for(var b=0;b<=d;b++)h+='<th>'+b+'个</th>';
+    h+='</tr></thead><tbody>';
+    for(var a=0;a<=d;a++){
+        var rs=0;for(var b=0;b<=d;b++)rs+=trans[a][b];
+        h+='<tr><td><b>'+a+'个</b></td>';
+        for(var b=0;b<=d;b++){
+            var pct=rs>0?(trans[a][b]/rs*100).toFixed(1):'0.0';
+            var hl=(a===lastK&&b===kTrans)?' style="background:rgba(254,202,87,0.15);"':'';
+            h+='<td'+hl+'>'+trans[a][b]+'<br><span style="color:#aaa;font-size:10px;">'+pct+'%</span></td>';
+        }
+        h+='</tr>';
+    }
+    h+='</tbody></table>'+(kTrans>=0?'<div class="sub">黄色高亮 = 上期('+lastK+'个)→下期最可能('+kTrans+'个)。</div>':'')+'</div>';
+    h+='<div class="panel"><h3>📊 近 '+trN+' 期素数个数走势</h3><div class="trend">';
+    for(var i=0;i<trend.length;i++){
+        var c=trend[i],hh=Math.round(c/d*70);
+        var col=c===0?'#3498db':(c<=Math.floor(d*0.4)?'#2ecc71':(c<=Math.ceil(d*0.6)?'#f1c40f':'#e74c3c'));
+        h+='<div class="tbar"><div class="bar" style="height:'+hh+'px;background:'+col+';" title="'+esc(rows[rows.length-trN+i].p)+': '+c+'个素数"></div><div class="lab">'+c+'</div></div>';
+    }
+    h+='</div><div class="sub" style="margin-top:6px;">柱高=素数个数（0~'+d+'）。蓝=0个，绿=偏少，黄=中等，红=偏多。最新期在最右。</div></div>';
+    document.getElementById('result').innerHTML=h;
+}
+document.getElementById('selZone').addEventListener('change',recalc);
+document.getElementById('selN').addEventListener('change',recalc);
+recalc();
+</script>
 </body>
 </html>`;
 }
