@@ -69,7 +69,19 @@
         "onCommand:myPlugin.pl35Prime",
         "onCommand:myPlugin.dltPrime",
         "onCommand:myPlugin.ssqPrime",
+        "onCommand:myPlugin.dltZhiHeRatio",
+        "onCommand:myPlugin.ssqZhiHeRatio",
         "onCommand:myPlugin.eulerDerivation",
+        "onCommand:myPlugin.posTransFollow",
+        "onCommand:myPlugin.kl8PosTransFollow",
+        "onCommand:myPlugin.dltPosTransFollow",
+        "onCommand:myPlugin.ssqPosTransFollow",
+        "onCommand:myPlugin.digitZhiHeFollow",
+        "onCommand:myPlugin.zhiHeFuShi",
+        "onCommand:myPlugin.daXiaoFuShi",
+        "onCommand:myPlugin.ssqZhiHeTrend",
+        "onCommand:myPlugin.expertPredict",
+        "onCommand:myPlugin.digitAllGrid",
         "onView:lotteryMenu"
     ],
     "contributes": {
@@ -195,6 +207,10 @@
                 "title": "双色球智能推荐"
             },
             {
+                "command": "myPlugin.ssqTrendMix",
+                "title": "双色球趋势冷热选号+胆拖"
+            },
+            {
                 "command": "myPlugin.sortNumbers",
                 "title": "号码排序"
             },
@@ -279,8 +295,56 @@
                 "title": "双色球素数分析"
             },
             {
+                "command": "myPlugin.dltZhiHeRatio",
+                "title": "大乐透质合比分析"
+            },
+            {
+                "command": "myPlugin.ssqZhiHeRatio",
+                "title": "双色球质合比分析"
+            },
+            {
+                "command": "myPlugin.ssqZhiHeTrend",
+                "title": "双色球质合位置走势"
+            },
+            {
+                "command": "myPlugin.expertPredict",
+                "title": "排三/排五/3D 专家预测综合推荐"
+            },
+            {
+                "command": "myPlugin.digitAllGrid",
+                "title": "排三/3D 千号热力网格"
+            },
+            {
                 "command": "myPlugin.eulerDerivation",
                 "title": "欧拉算法推导"
+            },
+            {
+                "command": "myPlugin.posTransFollow",
+                "title": "位置转换跟随（上期→本期→下一期）"
+            },
+            {
+                "command": "myPlugin.kl8PosTransFollow",
+                "title": "快8位置转换跟随（上期→本期→下一期）"
+            },
+            {
+                "command": "myPlugin.dltPosTransFollow",
+                "title": "大乐透位置转换跟随（上期→本期→下一期）"
+            },
+            {
+                "command": "myPlugin.ssqPosTransFollow",
+                "title": "双色球位置转换跟随（上期→本期→下一期）"
+            },
+            {
+                "command": "myPlugin.digitZhiHeFollow",
+                "title": "排三/3D/排五 质合跟随预测"
+            },
+            {
+                "command": "myPlugin.zhiHeFuShi",
+                "title": "排三/3D 质合形态复式选号"
+            },
+            {
+                "command": "myPlugin.daXiaoFuShi",
+                "title": "排三/3D 大小形态复式选号"
             }
         ],
         "viewsContainers": {
