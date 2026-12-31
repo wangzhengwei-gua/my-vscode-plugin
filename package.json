@@ -211,6 +211,14 @@
                 "title": "双色球趋势冷热选号+胆拖"
             },
             {
+                "command": "myPlugin.ssqDantuoGen",
+                "title": "双色球大复式交集胆拖生成器"
+            },
+            {
+                "command": "myPlugin.ssqPosZone",
+                "title": "双色球位置频次+三区遗漏"
+            },
+            {
                 "command": "myPlugin.sortNumbers",
                 "title": "号码排序"
             },

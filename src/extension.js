@@ -1223,6 +1223,55 @@ function activate(context) {
     });
     context.subscriptions.push(ssqTrendMixDisposable);
 
+    // 双色球 · 大复式交集胆拖生成器（粘贴多组大复式 → 频次统计 → 调参生成胆拖）
+    let ssqDantuoGenDisposable = vscode.commands.registerCommand('myPlugin.ssqDantuoGen', async () => {
+        const panel = vscode.window.createWebviewPanel(
+            'ssqDantuoGen',
+            '双色球 · 大复式交集胆拖生成器',
+            vscode.ViewColumn.One,
+            { enableScripts: true, retainContextWhenHidden: true }
+        );
+        panel.webview.html = getSsqDantuoGenHtml();
+        panel.webview.onDidReceiveMessage(async (msg) => {
+            if (!msg || !msg.command) return;
+            if (msg.command === 'copy') {
+                await vscode.env.clipboard.writeText(String(msg.text || ''));
+                panel.webview.postMessage({ command: 'copySuccess' });
+            }
+        });
+    });
+    context.subscriptions.push(ssqDantuoGenDisposable);
+
+    // 双色球 · 位置频次矩阵 + 三区频次遗漏分析
+    let ssqPosZoneDisposable = vscode.commands.registerCommand('myPlugin.ssqPosZone', async () => {
+        let history = [];
+        try {
+            const cfg = LOTTERY_TYPES.find(c => c.key === 'ssq');
+            if (cfg) history = loadLotteryData(cfg);
+        } catch (e) {
+            history = [];
+        }
+        if (!history.length) {
+            vscode.window.showWarningMessage('双色球数据为空，请先刷新数据');
+            return;
+        }
+        const panel = vscode.window.createWebviewPanel(
+            'ssqPosZone',
+            '双色球 · 位置频次 + 三区遗漏分析',
+            vscode.ViewColumn.One,
+            { enableScripts: true, retainContextWhenHidden: true }
+        );
+        panel.webview.html = getSsqPosZoneHtml(history);
+        panel.webview.onDidReceiveMessage(async (msg) => {
+            if (!msg || !msg.command) return;
+            if (msg.command === 'copy') {
+                await vscode.env.clipboard.writeText(String(msg.text || ''));
+                panel.webview.postMessage({ command: 'copySuccess' });
+            }
+        });
+    });
+    context.subscriptions.push(ssqPosZoneDisposable);
+
     // 号码排序工具（粘贴任意分隔的号码 → 升序/降序排列，可去重、补零、复制）
     let sortNumbersDisposable = vscode.commands.registerCommand('myPlugin.sortNumbers', async () => {
         const panel = vscode.window.createWebviewPanel(
@@ -3333,6 +3382,8 @@ class LotteryTreeDataProvider {
                 this.createItem('🎯 大乐透智能推荐', 'myPlugin.dltSmart', '🎯'),
                 this.createItem('🔴 双色球智能推荐', 'myPlugin.ssqSmart', '🔴'),
                 this.createItem('🎲 双色球趋势冷热选号+胆拖', 'myPlugin.ssqTrendMix', '🎲'),
+                this.createItem('🧮 双色球大复式交集胆拖', 'myPlugin.ssqDantuoGen', '🧮'),
+                this.createItem('📊 双色球位置频次+三区遗漏', 'myPlugin.ssqPosZone', '📊'),
                 this.createItem('🔢 号码排序', 'myPlugin.sortNumbers', '🔢'),
                 this.createItem('🔥 热号统计', 'myPlugin.hotNumbers', '🔥'),
                 this.createItem('🎯 快8罕见形态选号', 'myPlugin.kl8RarePick', '🎯'),
@@ -10435,8 +10486,8 @@ function render() {
         grid += '</div>';
         groupsHtml += grid;
 
-        // TOP 列表
-        var topN = Math.min(size >= 30 ? 15 : 10, list.length);
+        // TOP 列表（全部号码按出现次数排序，不截断）
+        var topN = list.length;
         var rowsHtml = '';
         for (i = 0; i < topN; i++) {
             var it = list[i];
@@ -13082,6 +13133,547 @@ document.getElementById('btnGen').addEventListener('click', function(){ gen(); g
 document.getElementById('btnCopy').addEventListener('click', copyPlan);
 gen();
 genPick();
+}catch(err){
+    document.body.innerHTML+='<div style="color:#e74c3c;padding:14px;font-family:monospace">渲染错误: '+err.message+'</div>';
+}
+</script>
+</body>
+</html>`;
+}
+
+function getSsqDantuoGenHtml() {
+    return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>双色球 · 大复式交集胆拖生成器</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0a0e1a; color: #ddd; font-family: "Segoe UI","Microsoft YaHei",sans-serif; font-size: 13px; padding: 16px; }
+h2 { color: #8ec5ff; font-size: 21px; margin-bottom: 4px; }
+.meta { color: #888; font-size: 12px; margin-bottom: 14px; }
+.panel { background: rgba(20,30,50,0.5); border: 1px solid rgba(120,180,255,0.15); border-radius: 8px; padding: 14px; margin-bottom: 14px; max-width: 1200px; }
+.panel h3 { color: #feca57; font-size: 15px; margin-bottom: 10px; }
+.ctrl { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.ctrl label { color: #8ec5ff; font-size: 12px; }
+select, input[type=number] { background: #2d2d30; color: #ddd; border: 1px solid #555; border-radius: 5px; padding: 5px 9px; font-size: 13px; }
+textarea { width: 100%; background: #1a1a2e; color: #ddd; border: 1px solid #444; border-radius: 6px; padding: 10px; font-size: 13px; font-family: Consolas,monospace; resize: vertical; }
+button { background: #0e639c; color: #fff; border: none; border-radius: 5px; padding: 7px 16px; font-size: 13px; cursor: pointer; }
+button:hover { background: #1177bb; }
+.sub { color: #aaa; font-size: 12px; line-height: 1.7; margin-bottom: 8px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border: 1px solid rgba(255,255,255,0.08); padding: 4px 7px; text-align: center; font-size: 12px; }
+th { background: rgba(0,0,0,0.3); color: #8ec5ff; }
+.ball { display: inline-block; min-width: 25px; height: 25px; line-height: 25px; border-radius: 50%; text-align: center; font-size: 12px; font-weight: 700; color: #fff; margin: 0 2px; padding: 0 4px; }
+.num-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.nball { display: inline-block; width: 34px; height: 34px; line-height: 34px; border-radius: 50%; text-align: center; font-size: 13px; font-weight: 700; cursor: pointer; user-select: none; background: #2a2d3a; color: #888; border: 1px solid #3a3d4a; position: relative; }
+.nball:hover { transform: scale(1.1); border-color: #8ec5ff; }
+.nball.dan { background: linear-gradient(135deg,#e74c3c,#c0392b); color: #fff; border-color: #e74c3c; }
+.nball.tuo { background: linear-gradient(135deg,#e67e22,#d35400); color: #fff; border-color: #e67e22; }
+.nball.bsel { background: linear-gradient(135deg,#2980b9,#1f618d); color: #fff; border-color: #2980b9; }
+.nball .tag { position: absolute; top: -7px; right: -7px; font-size: 9px; background: #feca57; color: #000; border-radius: 50%; width: 16px; height: 16px; line-height: 16px; pointer-events: none; font-weight: 700; }
+.combo-big { background: rgba(46,204,113,0.08); border: 1px solid rgba(46,204,113,0.35); }
+.combo-line { margin: 8px 0; line-height: 2.4; }
+.combo-tag { color: #8ec5ff; font-weight: 700; min-width: 52px; display: inline-block; }
+.combo-meta { color: #feca57; font-size: 15px; margin-top: 8px; font-weight: 700; }
+.warn { color: #e74c3c; }
+.note { color: #666; font-size: 11px; line-height: 1.7; margin-top: 10px; }
+.freq-bar { display: inline-block; height: 10px; background: linear-gradient(90deg,#3498db,#feca57,#e74c3c); border-radius: 2px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<h2>🎲 双色球 · 大复式交集胆拖生成器</h2>
+<div class="meta">粘贴多组大复式 → 统计频次 → 调胆数/拖数/蓝数/预算 → 自动生成胆拖方案，可点击号码盘微调</div>
+
+<div class="panel">
+    <h3>📥 输入大复式（每组一行，格式：红球 + 蓝球）</h3>
+    <textarea id="inputBox" rows="7" placeholder="2 3 4 6 7 8 10 11 13 14 17 18 19 22 23 + 8 13 14 15 16&#10;2 3 6 7 11 13 14 15 17 18 23 24 25 31 33 + 3 6 10 13 16&#10;每组红球在前，+ 后是蓝球，空格分隔"></textarea>
+    <div class="ctrl">
+        <button id="btnParse">🔍 解析统计</button>
+        <button id="btnDemo">📋 填示例</button>
+        <span id="parseStatus" style="color:#2ecc71;"></span>
+    </div>
+</div>
+
+<div class="panel" id="freqPanel" style="display:none">
+    <h3>📊 频次统计（共 <span id="groupCnt">0</span> 组 · 红球按次数降序）</h3>
+    <div id="redFreq"></div>
+    <div class="sub" style="margin-top:8px">蓝球 1-16：</div>
+    <div id="blueFreq"></div>
+</div>
+
+<div class="panel" id="ctlPanel" style="display:none">
+    <h3>🎛️ 胆拖参数（实时计算注数成本）</h3>
+    <div class="ctrl">
+        <label>红胆数</label>
+        <select id="selDan"></select>
+        <label>拖数</label>
+        <select id="selTuo"></select>
+        <label>蓝球数</label>
+        <select id="selBlue"></select>
+        <label>预算上限</label>
+        <input id="inpBudget" type="number" value="2000" style="width:80px">
+        <button id="btnCopy">📋 复制方案</button>
+        <span id="costStatus" style="color:#feca57;font-weight:700;"></span>
+    </div>
+</div>
+
+<div class="panel combo-big" id="planPanel" style="display:none">
+    <h3>🎯 胆拖方案</h3>
+    <div id="planBox"></div>
+</div>
+
+<div class="panel combo-big" id="singlePanel" style="display:none">
+    <h3>🎫 精选单式（6+1 · 核心胆 + 高频补位轮换 · 红球=核心胆 橙=补位）</h3>
+    <div class="ctrl">
+        <label>核心胆数</label>
+        <select id="selCore"></select>
+        <label>生成组数</label>
+        <select id="selSingleCnt"></select>
+        <button id="btnGenSingle">🎫 生成单式</button>
+        <button id="btnCopySingle">📋 复制单式</button>
+        <span id="singleStatus" style="color:#2ecc71;"></span>
+    </div>
+    <div id="singleBox"></div>
+</div>
+
+<div class="panel" id="gridPanel" style="display:none">
+    <h3>🔢 号码盘（红=胆 橙=拖 灰=未选 · 点击红球循环胆/拖/无，点击蓝球选/取消）</h3>
+    <div class="sub">红球 1-33：</div>
+    <div id="redGrid" class="num-grid"></div>
+    <div class="sub" style="margin-top:8px">蓝球 1-16：</div>
+    <div id="blueGrid" class="num-grid"></div>
+</div>
+
+<div class="note">⚠️ 交集策略：胆码取频次最高（多组共识），拖码取次高频，蓝球高频+低频混合。双色球独立开奖，频次高≠下期更可能开，本工具只做频次收敛筛选。</div>
+
+<script>
+try{
+var vscodeApi = acquireVsCodeApi();
+var GROUPS = [];
+var FREQ = null;
+var STATE = {dan:[], tuo:[], blues:[], singles:[]};
+
+function pad2(n){ return n<10?'0'+n:''+n; }
+function C(n,k){ if(k<0||k>n) return 0; var r=1; for(var i=0;i<k;i++) r=r*(n-i)/(i+1); return Math.round(r); }
+
+function parseInput(text){
+    var lines = text.split('\\n');
+    var groups = [];
+    for(var i=0;i<lines.length;i++){
+        var line = lines[i].trim();
+        if(!line) continue;
+        var parts = line.split('+');
+        var redStr = parts[0]||'';
+        var blueStr = parts.length>1 ? parts[1] : '';
+        var reds = (redStr.match(/[0-9]+/g)||[]).map(function(s){return +s;}).filter(function(n){return n>=1&&n<=33;});
+        var blues = (blueStr.match(/[0-9]+/g)||[]).map(function(s){return +s;}).filter(function(n){return n>=1&&n<=16;});
+        if(reds.length>0) groups.push({reds:reds, blues:blues});
+    }
+    return groups;
+}
+
+function calcFreq(groups){
+    var rf={}; for(var n=1;n<=33;n++) rf[n]=0;
+    var bf={}; for(var n=1;n<=16;n++) bf[n]=0;
+    for(var i=0;i<groups.length;i++){
+        var seenR={}; var seenB={};
+        var rs=groups[i].reds, bs=groups[i].blues;
+        for(var j=0;j<rs.length;j++){ var v=rs[j]; if(!seenR[v]){ seenR[v]=1; rf[v]++; } }
+        for(var j=0;j<bs.length;j++){ var v=bs[j]; if(!seenB[v]){ seenB[v]=1; bf[v]++; } }
+    }
+    return {red:rf, blue:bf, total:groups.length};
+}
+
+function redSorted(f){ var a=[]; for(var n=1;n<=33;n++) a.push({n:n,f:f.red[n]}); a.sort(function(x,y){return y.f-x.f;}); return a; }
+function blueSorted(f){ var a=[]; for(var n=1;n<=16;n++) a.push({n:n,f:f.blue[n]}); a.sort(function(x,y){return y.f-x.f;}); return a; }
+
+function renderFreq(){
+    var total=FREQ.total;
+    document.getElementById('groupCnt').textContent=total;
+    var rs=redSorted(FREQ);
+    var h='<table><thead><tr><th>号码</th><th>出现</th><th>占比</th><th colspan="2">频次条</th></tr></thead><tbody>';
+    for(var i=0;i<rs.length;i++){
+        var x=rs[i]; var pct=total>0?Math.round(x.f/total*100):0; var w=pct; if(w>100) w=100;
+        h+='<tr><td><b>'+pad2(x.n)+'</b></td><td>'+x.f+'/'+total+'</td><td>'+pct+'%</td><td><span class="freq-bar" style="width:'+w+'px"></span></td><td style="color:#feca57;font-size:10px">'+(i<3?'★':'')+'</td></tr>';
+    }
+    h+='</tbody></table>';
+    document.getElementById('redFreq').innerHTML=h;
+    var bs=blueSorted(FREQ);
+    h='<table><thead><tr><th>号码</th><th>出现</th><th>占比</th><th colspan="2">频次条</th></tr></thead><tbody>';
+    for(var i=0;i<bs.length;i++){
+        var x=bs[i]; var pct=total>0?Math.round(x.f/total*100):0;
+        h+='<tr><td><b>'+pad2(x.n)+'</b></td><td>'+x.f+'/'+total+'</td><td>'+pct+'%</td><td><span class="freq-bar" style="width:'+pct+'px"></span></td><td style="color:#feca57;font-size:10px">'+(x.f===total?'全':'')+'</td></tr>';
+    }
+    h+='</tbody></table>';
+    document.getElementById('blueFreq').innerHTML=h;
+}
+
+function fillDanOpts(){ var sd=document.getElementById('selDan'); var h=''; for(var i=1;i<=5;i++) h+='<option value="'+i+'"'+(i===2?' selected':'')+'>'+i+' 个</option>'; sd.innerHTML=h; }
+function fillBlueOpts(){ var sb=document.getElementById('selBlue'); var h=''; for(var i=1;i<=8;i++) h+='<option value="'+i+'"'+(i===4?' selected':'')+'>'+i+' 个</option>'; sb.innerHTML=h; }
+function fillTuoOpts(){
+    var danCnt=+document.getElementById('selDan').value;
+    var need=6-danCnt;
+    var maxTuo=33-danCnt;
+    var st=document.getElementById('selTuo');
+    var defTuo=Math.min(11,maxTuo); if(defTuo<need) defTuo=need;
+    var h=''; for(var i=need;i<=maxTuo;i++) h+='<option value="'+i+'"'+(i===defTuo?' selected':'')+'>'+i+' 个</option>';
+    st.innerHTML=h;
+}
+
+function autoGen(){
+    if(!FREQ) return;
+    var danCnt=+document.getElementById('selDan').value;
+    var tuoCnt=+document.getElementById('selTuo').value;
+    var blueCnt=+document.getElementById('selBlue').value;
+    var rs=redSorted(FREQ);
+    var dan=rs.slice(0,danCnt).map(function(x){return x.n;});
+    var tuo=rs.slice(danCnt, danCnt+tuoCnt).map(function(x){return x.n;});
+    var bs=blueSorted(FREQ);
+    var hi=Math.ceil(blueCnt/2), lo=blueCnt-hi;
+    var blues=bs.slice(0,hi).map(function(x){return x.n;});
+    var lows=bs.slice(-lo).map(function(x){return x.n;});
+    for(var i=0;i<lows.length;i++){ if(blues.indexOf(lows[i])<0) blues.push(lows[i]); }
+    dan.sort(function(a,b){return a-b;});
+    tuo.sort(function(a,b){return a-b;});
+    blues.sort(function(a,b){return a-b;});
+    STATE.dan=dan; STATE.tuo=tuo; STATE.blues=blues.slice(0,blueCnt);
+    renderPlan();
+}
+
+function renderPlan(){
+    var dan=STATE.dan, tuo=STATE.tuo, blues=STATE.blues;
+    var budget=+document.getElementById('inpBudget').value||2000;
+    var need=6-dan.length;
+    var bets=C(tuo.length,need)*blues.length;
+    var cost=bets*2;
+    var over=cost>budget;
+    var h='<div class="combo-line"><span class="combo-tag">胆码</span>';
+    for(var i=0;i<dan.length;i++) h+='<span class="ball" style="background:linear-gradient(135deg,#e74c3c,#c0392b)">'+pad2(dan[i])+'</span>';
+    h+=' <span style="color:#888;font-size:11px">每注必含</span></div>';
+    h+='<div class="combo-line"><span class="combo-tag">拖码</span>';
+    for(var i=0;i<tuo.length;i++) h+='<span class="ball" style="background:linear-gradient(135deg,#e67e22,#d35400)">'+pad2(tuo[i])+'</span>';
+    h+='</div>';
+    h+='<div class="combo-line"><span class="combo-tag">蓝球</span>';
+    for(var i=0;i<blues.length;i++) h+='<span class="ball" style="background:linear-gradient(135deg,#2980b9,#1f618d)">'+pad2(blues[i])+'</span>';
+    h+='</div>';
+    h+='<div class="combo-meta'+(over?' warn':'')+'">注数：C('+tuo.length+','+need+')×'+blues.length+' = '+bets+' 注 = '+cost+' 元'+(over?' ⚠ 超预算 '+budget+' 元！':' ✓ 在预算内')+'</div>';
+    document.getElementById('planBox').innerHTML=h;
+    document.getElementById('costStatus').textContent=(over?'⚠ '+cost+'/'+budget:'✓ '+cost+'/'+budget)+'元';
+    renderGrid();
+}
+
+function renderGrid(){
+    var danSet={}, tuoSet={}, bSet={};
+    for(var i=0;i<STATE.dan.length;i++) danSet[STATE.dan[i]]=1;
+    for(var i=0;i<STATE.tuo.length;i++) tuoSet[STATE.tuo[i]]=1;
+    for(var i=0;i<STATE.blues.length;i++) bSet[STATE.blues[i]]=1;
+    var h='';
+    for(var n=1;n<=33;n++){
+        var cls=danSet[n]?'dan':(tuoSet[n]?'tuo':'');
+        var tag=danSet[n]?'<span class="tag">胆</span>':(tuoSet[n]?'<span class="tag" style="background:#e67e22;color:#fff">拖</span>':'');
+        h+='<span class="nball '+cls+'" data-n="'+n+'">'+pad2(n)+tag+'</span>';
+    }
+    document.getElementById('redGrid').innerHTML=h;
+    h='';
+    for(var n=1;n<=16;n++){ h+='<span class="nball '+(bSet[n]?'bsel':'')+'" data-bn="'+n+'">'+pad2(n)+'</span>'; }
+    document.getElementById('blueGrid').innerHTML=h;
+}
+
+function fillCoreOpts(){ var sc=document.getElementById('selCore'); var h=''; var opts=[3,4,5]; for(var i=0;i<opts.length;i++) h+='<option value="'+opts[i]+'"'+(opts[i]===4?' selected':'')+'>'+opts[i]+' 个</option>'; sc.innerHTML=h; }
+function fillSingleCntOpts(){ var sc=document.getElementById('selSingleCnt'); var h=''; var opts=[5,8,10,15,20]; for(var i=0;i<opts.length;i++) h+='<option value="'+opts[i]+'"'+(opts[i]===8?' selected':'')+'>'+opts[i]+' 组</option>'; sc.innerHTML=h; }
+
+function genSingle(){
+    if(!FREQ) return;
+    var coreCnt=+document.getElementById('selCore').value;
+    var wantCnt=+document.getElementById('selSingleCnt').value;
+    var rs=redSorted(FREQ);
+    var core=rs.slice(0,coreCnt).map(function(x){return x.n;}).sort(function(a,b){return a-b;});
+    var pool=rs.slice(coreCnt, coreCnt+8).map(function(x){return x.n;}).sort(function(a,b){return a-b;});
+    var need=6-coreCnt;
+    var combos=[];
+    function combine(arr, kk, start, cur){
+        if(cur.length===kk){ combos.push(cur.slice()); return; }
+        for(var i=start;i<arr.length;i++){ cur.push(arr[i]); combine(arr,kk,i+1,cur); cur.pop(); }
+    }
+    combine(pool, need, 0, []);
+    var bs=blueSorted(FREQ);
+    var bluePool=[bs[0].n];
+    var lows=bs.slice(-3).map(function(x){return x.n;});
+    for(var i=0;i<lows.length;i++){ if(bluePool.indexOf(lows[i])<0) bluePool.push(lows[i]); }
+    var singles=[];
+    var cnt=Math.min(wantCnt, combos.length);
+    for(var i=0;i<cnt;i++){
+        var reds=core.concat(combos[i]).sort(function(a,b){return a-b;});
+        singles.push({reds:reds, blue:bluePool[i%bluePool.length], core:core});
+    }
+    STATE.singles=singles;
+    renderSingle();
+}
+
+function renderSingle(){
+    var ss=STATE.singles;
+    if(!ss||!ss.length){ document.getElementById('singleBox').innerHTML='<span class="sub">组合不足，减少核心胆数或增加组数</span>'; return; }
+    var coreSet={}; for(var i=0;i<ss[0].core.length;i++) coreSet[ss[0].core[i]]=1;
+    var h='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px">';
+    for(var i=0;i<ss.length;i++){
+        var s=ss[i];
+        h+='<div style="background:rgba(0,0,0,0.2);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:8px;">';
+        h+='<span style="color:#888;font-size:11px">第'+(i+1)+'组</span> ';
+        for(var j=0;j<s.reds.length;j++){
+            var n=s.reds[j];
+            var cls=coreSet[n]?'background:linear-gradient(135deg,#e74c3c,#c0392b)':'background:linear-gradient(135deg,#e67e22,#d35400)';
+            h+='<span class="ball" style="'+cls+'">'+pad2(n)+'</span>';
+        }
+        h+='<span style="color:#888;margin:0 4px">+</span>';
+        h+='<span class="ball" style="background:linear-gradient(135deg,#2980b9,#1f618d)">'+pad2(s.blue)+'</span>';
+        h+='</div>';
+    }
+    h+='</div>';
+    document.getElementById('singleBox').innerHTML=h;
+    document.getElementById('singleStatus').textContent='已生成 '+ss.length+' 组（核心胆 '+ss[0].core.length+' + 补位 '+(6-ss[0].core.length)+'）';
+}
+
+document.getElementById('redGrid').onclick=function(e){
+    var t=e.target; if(!t.classList.contains('nball')) return;
+    var n=+t.getAttribute('data-n'); var idx;
+    if((idx=STATE.dan.indexOf(n))>=0){ STATE.dan.splice(idx,1); STATE.tuo.push(n); }
+    else if((idx=STATE.tuo.indexOf(n))>=0){ STATE.tuo.splice(idx,1); }
+    else { STATE.tuo.push(n); }
+    STATE.dan.sort(function(a,b){return a-b;}); STATE.tuo.sort(function(a,b){return a-b;});
+    renderPlan();
+};
+document.getElementById('blueGrid').onclick=function(e){
+    var t=e.target; if(!t.classList.contains('nball')) return;
+    var n=+t.getAttribute('data-bn'); var idx=STATE.blues.indexOf(n);
+    if(idx>=0) STATE.blues.splice(idx,1); else STATE.blues.push(n);
+    STATE.blues.sort(function(a,b){return a-b;});
+    renderPlan();
+};
+
+document.getElementById('btnParse').onclick=function(){
+    var text=document.getElementById('inputBox').value;
+    GROUPS=parseInput(text);
+    if(GROUPS.length<2){ document.getElementById('parseStatus').textContent='至少输入 2 组'; return; }
+    FREQ=calcFreq(GROUPS);
+    renderFreq();
+    document.getElementById('freqPanel').style.display='';
+    document.getElementById('ctlPanel').style.display='';
+    document.getElementById('planPanel').style.display='';
+    document.getElementById('gridPanel').style.display='';
+    fillDanOpts(); fillBlueOpts(); fillTuoOpts();
+    fillCoreOpts(); fillSingleCntOpts();
+    autoGen();
+    genSingle();
+    document.getElementById('singlePanel').style.display='';
+    document.getElementById('parseStatus').textContent='已解析 '+GROUPS.length+' 组';
+};
+document.getElementById('btnDemo').onclick=function(){
+    document.getElementById('inputBox').value='2 3 4 6 7 8 10 11 13 14 17 18 19 22 23 + 8 13 14 15 16\\n2 3 6 7 11 13 14 15 17 18 23 24 25 31 33 + 3 6 10 13 16\\n3 6 7 8 11 13 15 17 19 21 22 23 24 26 29 + 5 6 7 8 16\\n2 3 6 7 9 11 13 14 15 18 19 23 25 31 33 + 9 10 13 14 16\\n2 3 6 7 8 10 11 17 18 19 22 23 26 28 29 + 5 6 7 8 16';
+};
+document.getElementById('selDan').onchange=function(){ fillTuoOpts(); autoGen(); };
+document.getElementById('selTuo').onchange=autoGen;
+document.getElementById('selBlue').onchange=autoGen;
+document.getElementById('inpBudget').oninput=autoGen;
+document.getElementById('selCore').onchange=genSingle;
+document.getElementById('selSingleCnt').onchange=genSingle;
+document.getElementById('btnGenSingle').onclick=genSingle;
+document.getElementById('btnCopySingle').onclick=function(){
+    if(!STATE.singles||!STATE.singles.length){ document.getElementById('singleStatus').textContent='请先生成'; return; }
+    var L=['双色球 大复式交集精选单式 '+STATE.singles.length+'组'];
+    for(var i=0;i<STATE.singles.length;i++){ var s=STATE.singles[i]; L.push((i+1)+'. '+s.reds.map(pad2).join(' ')+' + '+pad2(s.blue)); }
+    vscodeApi.postMessage({command:'copy', text:L.join('\\n')});
+};
+document.getElementById('btnCopy').onclick=function(){
+    if(!STATE.dan.length){ document.getElementById('costStatus').textContent='请先生成方案'; return; }
+    var need=6-STATE.dan.length;
+    var bets=C(STATE.tuo.length,need)*STATE.blues.length;
+    var L=[];
+    L.push('双色球 大复式交集胆拖');
+    L.push('胆：'+STATE.dan.map(pad2).join(' '));
+    L.push('拖：'+STATE.tuo.map(pad2).join(' '));
+    L.push('蓝：'+STATE.blues.map(pad2).join(' '));
+    L.push(bets+'注 '+bets*2+'元');
+    vscodeApi.postMessage({command:'copy', text:L.join('\\n')});
+};
+window.addEventListener('message', function(e){
+    if(e.data.command==='copySuccess'){ document.getElementById('costStatus').textContent='已复制'; }
+});
+}catch(err){
+    document.body.innerHTML+='<div style="color:#e74c3c;padding:14px;font-family:monospace">渲染错误: '+err.message+'</div>';
+}
+</script>
+</body>
+</html>`;
+}
+
+function getSsqPosZoneHtml(history) {
+    const N = Math.min(500, history.length);
+    const rows = history.slice(-N);
+    const periods = rows.map(r => r.period);
+    const reds = rows.map(r => (r.red || []).filter(x => x >= 1 && x <= 33));
+    const lastPeriod = periods[periods.length - 1] || '';
+    const dataJson = JSON.stringify({ periods, reds, N, lastPeriod });
+    return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>双色球 · 位置频次 + 三区遗漏分析</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0a0e1a; color: #ddd; font-family: "Segoe UI","Microsoft YaHei",sans-serif; font-size: 13px; padding: 16px; }
+h2 { color: #8ec5ff; font-size: 21px; margin-bottom: 4px; }
+.meta { color: #888; font-size: 12px; margin-bottom: 14px; }
+.panel { background: rgba(20,30,50,0.5); border: 1px solid rgba(120,180,255,0.15); border-radius: 8px; padding: 14px; margin-bottom: 14px; max-width: 1300px; }
+.panel h3 { color: #feca57; font-size: 15px; margin-bottom: 10px; }
+.ctrl { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.ctrl label { color: #8ec5ff; font-size: 12px; }
+select { background: #2d2d30; color: #ddd; border: 1px solid #555; border-radius: 5px; padding: 5px 9px; font-size: 13px; }
+button { background: #0e639c; color: #fff; border: none; border-radius: 5px; padding: 7px 16px; font-size: 13px; cursor: pointer; }
+button:hover { background: #1177bb; }
+.sub { color: #aaa; font-size: 12px; line-height: 1.7; margin-bottom: 8px; }
+.ball { display: inline-block; min-width: 22px; height: 22px; line-height: 22px; border-radius: 50%; text-align: center; font-size: 11px; font-weight: 700; color: #fff; padding: 0 4px; background: linear-gradient(135deg,#3498db,#2980b9); }
+.ball.hot { background: linear-gradient(135deg,#e74c3c,#c0392b); }
+.ball.warm { background: linear-gradient(135deg,#e67e22,#d35400); }
+.ball.cool { background: linear-gradient(135deg,#f1c40f,#f39c12); }
+.ball.cold { background: linear-gradient(135deg,#2ecc71,#27ae60); }
+.ball.freeze { background: linear-gradient(135deg,#3498db,#2980b9); }
+.ball.ice { background: linear-gradient(135deg,#9b59b6,#8e44ad); }
+.mtx { width: 100%; border-collapse: collapse; font-size: 12px; }
+.mtx th, .mtx td { border: 1px solid rgba(255,255,255,0.08); padding: 4px 5px; text-align: center; }
+.mtx th { background: rgba(0,0,0,0.3); color: #8ec5ff; }
+.mtx .hot-cell { background: rgba(231,76,60,0.25); color: #fff; font-weight: 700; }
+.mtx .warm-cell { background: rgba(230,126,34,0.2); color: #feca57; }
+.mtx .sum { background: rgba(0,0,0,0.2); font-weight: 700; color: #feca57; }
+.zones { display: flex; gap: 14px; flex-wrap: wrap; }
+.zones > div { flex: 1; min-width: 320px; }
+.zone-title { color: #feca57; font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+.ztbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+.ztbl th, .ztbl td { border: 1px solid rgba(255,255,255,0.08); padding: 4px 6px; text-align: center; }
+.ztbl th { background: rgba(0,0,0,0.3); color: #8ec5ff; }
+.freq-bar { display: inline-block; height: 10px; background: linear-gradient(90deg,#3498db,#feca57,#e74c3c); border-radius: 2px; vertical-align: middle; }
+.note { color: #666; font-size: 11px; line-height: 1.7; margin-top: 10px; }
+.legend { display: flex; gap: 14px; font-size: 11px; color: #aaa; margin: 6px 0 10px; align-items: center; }
+.legend span.dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+</style>
+</head>
+<body>
+<h2>📊 双色球 · 位置频次 + 三区遗漏分析</h2>
+<div class="meta">红 1-6 位频次矩阵 + 三区（1-11/12-22/23-33）频次遗漏 · 最新期 ${lastPeriod}</div>
+
+<div class="ctrl">
+    <label>统计期数</label>
+    <select id="selN">
+        <option value="30">近 30 期</option>
+        <option value="50">近 50 期</option>
+        <option value="100" selected>近 100 期</option>
+        <option value="0">全部</option>
+    </select>
+    <button id="btnGen">✨ 统计</button>
+    <span id="status" style="color:#2ecc71;"></span>
+</div>
+
+<div class="legend">
+    <span><span class="dot" style="background:rgba(231,76,60,0.5)"></span>≥10 次</span>
+    <span><span class="dot" style="background:rgba(230,126,34,0.4)"></span>6-9 次</span>
+    <span style="color:#888">· = 0 次</span>
+</div>
+
+<div class="panel">
+    <h3>🔢 红球位置频次矩阵（号码 × 红1-6 位）</h3>
+    <div class="sub">每格 = 该号码在该位置出现的次数，合计 = 该号码总频次，按冷热着色球</div>
+    <div id="matrixBox"></div>
+</div>
+
+<div class="panel">
+    <h3>🗺️ 三区频次 + 遗漏（按频次降序）</h3>
+    <div id="zoneBox"></div>
+</div>
+
+<div class="note">⚠️ 位置频次是分布特征（哪位爱出哪些号），双色球独立开奖，下期概率不变。本表用于选号时位置匹配 + 三区形态参考，非预测。</div>
+
+<script>
+try{
+var DATA = ${dataJson};
+var ALL_REDS = DATA.reds || [];
+var ST = null, POS = null, N = 0;
+var vscodeApi = acquireVsCodeApi();
+
+function pad2(n){ return n<10?'0'+n:''+n; }
+function ball(n, cls){ return '<span class="ball '+(cls||'')+'">'+pad2(n)+'</span>'; }
+
+var LAYERS=[
+    {k:'hot',name:'热号',lo:1.25,hi:99},
+    {k:'warm',name:'温热',lo:1.00,hi:1.25},
+    {k:'cool',name:'温冷',lo:0.75,hi:1.00},
+    {k:'cold',name:'冷号',lo:0.50,hi:0.75},
+    {k:'freeze',name:'极冷',lo:0.25,hi:0.50},
+    {k:'ice',name:'冰封',lo:-1,hi:0.25}
+];
+function layerOf(r){ for(var i=0;i<LAYERS.length;i++){ if(r>=LAYERS[i].lo && r<LAYERS[i].hi) return LAYERS[i]; } return LAYERS[LAYERS.length-1]; }
+
+function calcStats(reds){
+    var nn = reds.length;
+    var st={};
+    for(var x=1;x<=33;x++) st[x]={f:0,m:nn,last:-1};
+    for(var i=0;i<reds.length;i++){
+        var a=reds[i]||[];
+        for(var j=0;j<a.length;j++){ var v=a[j]; if(v>=1&&v<=33){ st[v].f++; st[v].last=i; } }
+    }
+    var expF = nn*6/33;
+    for(var x=1;x<=33;x++){ st[x].m = st[x].last>=0 ? (reds.length-1-st[x].last) : reds.length; st[x].r = expF>0 ? st[x].f/expF : 0; }
+    var pos=[];
+    for(var p=0;p<6;p++){ pos[p]={}; for(var x=1;x<=33;x++) pos[p][x]=0; }
+    for(var i=0;i<reds.length;i++){ var a=reds[i]||[]; for(var p=0;p<6&&p<a.length;p++){ var v=a[p]; if(v>=1&&v<=33) pos[p][v]++; } }
+    return {st:st, pos:pos, n:nn};
+}
+
+function renderMatrix(){
+    var h='<table class="mtx"><thead><tr><th>号</th><th>红1</th><th>红2</th><th>红3</th><th>红4</th><th>红5</th><th>红6</th><th>合计</th></tr></thead><tbody>';
+    for(var n=1;n<=33;n++){
+        var s=ST[n]; var ly=layerOf(s.r);
+        h+='<tr><td>'+ball(n,ly.k)+'</td>';
+        var total=0;
+        for(var p=0;p<6;p++){ var f=POS[p][n]; total+=f; var cls=f>=10?'hot-cell':(f>=6?'warm-cell':''); h+='<td class="'+cls+'">'+(f>0?f:'·')+'</td>'; }
+        h+='<td class="sum">'+total+'</td></tr>';
+    }
+    h+='</tbody></table>';
+    document.getElementById('matrixBox').innerHTML=h;
+}
+
+function renderZones(){
+    var zones=[{name:'🔴 一区 1-11',lo:1,hi:11},{name:'🟠 二区 12-22',lo:12,hi:22},{name:'🟢 三区 23-33',lo:23,hi:33}];
+    var h='<div class="zones">';
+    for(var z=0;z<3;z++){
+        var zn=zones[z]; var arr=[];
+        for(var n=zn.lo;n<=zn.hi;n++) arr.push({n:n,f:ST[n].f,m:ST[n].m,r:ST[n].r});
+        arr.sort(function(a,b){return b.f-a.f;});
+        h+='<div><div class="zone-title">'+zn.name+'</div>';
+        h+='<table class="ztbl"><thead><tr><th>号</th><th>频次</th><th>遗漏</th><th>冷热</th><th>条</th></tr></thead><tbody>';
+        for(var i=0;i<arr.length;i++){
+            var x=arr[i]; var ly=layerOf(x.r);
+            var pct=N>0?Math.round(x.f/N*100):0; var w=pct; if(w>100) w=100;
+            var mc=x.m>=10?'#e74c3c':(x.m>=5?'#feca57':'#888');
+            h+='<tr><td>'+ball(x.n,ly.k)+'</td><td>'+x.f+'/'+N+'</td><td style="color:'+mc+';font-weight:700">'+x.m+'期</td><td style="color:#aaa;font-size:11px">'+ly.name+'</td><td><span class="freq-bar" style="width:'+w+'px"></span></td></tr>';
+        }
+        h+='</tbody></table></div>';
+    }
+    h+='</div>';
+    document.getElementById('zoneBox').innerHTML=h;
+}
+
+function gen(){
+    var selN = parseInt(document.getElementById('selN').value,10);
+    var useN = selN>0 ? Math.min(selN, ALL_REDS.length) : ALL_REDS.length;
+    var curReds = ALL_REDS.slice(ALL_REDS.length-useN);
+    var r = calcStats(curReds);
+    ST=r.st; POS=r.pos; N=r.n;
+    renderMatrix(); renderZones();
+    document.getElementById('status').textContent='已统计 '+N+' 期';
+}
+
+document.getElementById('btnGen').addEventListener('click', gen);
+gen();
 }catch(err){
     document.body.innerHTML+='<div style="color:#e74c3c;padding:14px;font-family:monospace">渲染错误: '+err.message+'</div>';
 }
